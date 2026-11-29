@@ -414,48 +414,163 @@ export function buildCompactCrmNoteFromAnalysis(
   return parts.join(' | ').slice(0, 295);
 }
 
+function toPdfSafeText(raw: string): string {
+  return (raw || '')
+    .replace(/[\u2713\u2714\u2611\u2705]/g, '+')
+    .replace(/[\u2192\u2794\u27A1]/g, '->')
+    .replace(/[\u2190]/g, '<-')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\u2026/g, '...')
+    .replace(/\u2265/g, '>=')
+    .replace(/\u2264/g, '<=')
+    .replace(/\u00D7/g, 'x')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF\u2013\u2014\u2022]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): void {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const marginX = 16;
+  const bottomMargin = 18;
   const maxContentW = pageWidth - marginX * 2;
   let y = 18;
 
-  const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 16) {
-      pdf.addPage();
-      y = 18;
-    }
+  const brandSafe = toPdfSafeText(record.analysis.brandName || 'UMKM');
+  const participantSafe = toPdfSafeText(record.analysis.participantName || 'Peserta');
+  const subsectorSafe = toPdfSafeText(record.analysis.subsector || 'UMKM');
+  const verdictSafe = toPdfSafeText(record.analysis.rubricVerdict || '-');
+  const rubricSafe = toPdfSafeText(record.rubricTitle || 'Bedah Tugas AI');
+
+  const drawContinuationHeader = () => {
+    pdf.setFillColor(31, 58, 95);
+    pdf.rect(marginX, 10, maxContentW, 0.7, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.2);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(
+      `RAPOR BEDAH TUGAS: ${brandSafe} (${participantSafe})`,
+      marginX,
+      8.5
+    );
+    pdf.setFont('helvetica', 'normal');
+    pdf.text('obeeAcademy', pageWidth - marginX, 8.5, { align: 'right' });
+    y = 17;
   };
 
-  const writeWrapped = (
-    text: string,
-    opts?: {
-      fontSize?: number;
-      bold?: boolean;
-      color?: [number, number, number];
-      indentX?: number;
-      lineHeight?: number;
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm > pageHeight - bottomMargin) {
+      pdf.addPage();
+      drawContinuationHeader();
+      return true;
     }
-  ) => {
-    const fontSize = opts?.fontSize ?? 10;
-    const indent = opts?.indentX ?? 0;
-    const lineHeight = opts?.lineHeight ?? fontSize * 0.44;
-    pdf.setFont('helvetica', opts?.bold ? 'bold' : 'normal');
-    pdf.setFontSize(fontSize);
-    const rgb = opts?.color ?? [30, 41, 59];
-    pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
+    return false;
+  };
 
-    const lines = pdf.splitTextToSize(text, maxContentW - indent) as string[];
+  const measureLines = (
+    text: string,
+    widthMm: number,
+    fontSize: number,
+    bold = false
+  ): string[] => {
+    const safe = toPdfSafeText(text);
+    if (!safe) return [];
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+    pdf.setFontSize(fontSize);
+    return pdf.splitTextToSize(safe, widthMm) as string[];
+  };
+
+  const drawTextLines = (
+    lines: string[],
+    x: number,
+    fontSize: number,
+    lineHeight: number,
+    color: [number, number, number],
+    bold = false
+  ) => {
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+    pdf.setFontSize(fontSize);
+    pdf.setTextColor(color[0], color[1], color[2]);
     for (const line of lines) {
-      ensureSpace(lineHeight + 2);
-      pdf.text(line, marginX + indent, y);
+      ensureSpace(lineHeight + 1.5);
+      pdf.text(line, x, y);
       y += lineHeight;
     }
   };
 
-  // Header Banner
+  const drawSectionHeading = (
+    title: string,
+    accentColor: [number, number, number],
+    minFollowMm = 18
+  ) => {
+    ensureSpace(minFollowMm + 8);
+    pdf.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+    pdf.rect(marginX, y - 3.3, 1.5, 4.4, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10.5);
+    pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+    pdf.text(toPdfSafeText(title), marginX + 3.8, y);
+    y += 5.5;
+  };
+
+  const drawBulletItem = (
+    text: string,
+    markerType: 'dot' | 'check' | 'alert' | 'number',
+    markerColor: [number, number, number],
+    textColor: [number, number, number],
+    indexLabel?: string
+  ) => {
+    const fontSize = 9.5;
+    const lineHeight = 4.3;
+    const textIndent = marginX + 8.5;
+    const textWidth = maxContentW - 9.5;
+    const lines = measureLines(text, textWidth, fontSize, false);
+    if (lines.length === 0) return;
+
+    const blockHeight = lines.length * lineHeight + 2;
+    if (blockHeight < pageHeight - bottomMargin - 25) {
+      ensureSpace(blockHeight);
+    } else {
+      ensureSpace(12);
+    }
+
+    const markerY = y - 1.1;
+    const markerX = marginX + 3.8;
+
+    if (markerType === 'number' && indexLabel) {
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(markerColor[0], markerColor[1], markerColor[2]);
+      pdf.text(indexLabel, marginX + 2.2, y);
+    } else if (markerType === 'check') {
+      pdf.setFillColor(markerColor[0], markerColor[1], markerColor[2]);
+      pdf.circle(markerX, markerY, 1.65, 'F');
+      pdf.setDrawColor(255, 255, 255);
+      pdf.setLineWidth(0.42);
+      pdf.line(markerX - 0.8, markerY, markerX - 0.2, markerY + 0.65);
+      pdf.line(markerX - 0.2, markerY + 0.65, markerX + 0.9, markerY - 0.6);
+      pdf.setLineWidth(0.2);
+    } else if (markerType === 'alert') {
+      pdf.setFillColor(markerColor[0], markerColor[1], markerColor[2]);
+      pdf.circle(markerX, markerY, 1.65, 'F');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text('!', markerX, markerY + 0.85, { align: 'center' });
+    } else {
+      pdf.setFillColor(markerColor[0], markerColor[1], markerColor[2]);
+      pdf.circle(markerX, markerY, 1.1, 'F');
+    }
+
+    drawTextLines(lines, textIndent, fontSize, lineHeight, textColor, false);
+    y += 1.6;
+  };
+
+  // Header Banner (Page 1)
   pdf.setFillColor(31, 58, 95);
   pdf.rect(0, 0, pageWidth, 34, 'F');
   pdf.setFillColor(242, 140, 40);
@@ -469,7 +584,7 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9.5);
   pdf.text(
-    `obeeAcademy (Obeecreatives) • Rubrik: ${record.rubricTitle}`,
+    `obeeAcademy (Obeecreatives) • Rubrik: ${rubricSafe}`,
     marginX,
     20
   );
@@ -483,32 +598,59 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
     26.5
   );
 
-  y = 43;
+  y = 41;
 
-  // Identity & Score Summary Box
+  // Dynamic Identity & Score Summary Box (prevents subsector overlap with score badge)
+  const badgeW = 33;
+  const badgeGap = 6;
+  const leftTextW = maxContentW - badgeW - badgeGap - 8;
+
+  const titleLines = measureLines(`${brandSafe} (${participantSafe})`, leftTextW, 11.2, true);
+  const subsectorLines = measureLines(`Subsektor: ${subsectorSafe}`, leftTextW, 9.2, false);
+  const verdictLines = measureLines(`Predikat: ${verdictSafe}`, leftTextW, 9.2, true);
+
+  const titleH = titleLines.length * 4.8;
+  const subsectorH = subsectorLines.length * 4.1;
+  const verdictH = verdictLines.length * 4.1;
+  const innerContentH = titleH + subsectorH + verdictH + 5;
+  const summaryBoxH = Math.max(24, innerContentH + 8);
+  const boxTopY = y;
+
   pdf.setFillColor(248, 250, 252);
   pdf.setDrawColor(203, 213, 225);
-  pdf.roundedRect(marginX, y - 4, maxContentW, 24, 3, 3, 'FD');
+  pdf.roundedRect(marginX, boxTopY, maxContentW, summaryBoxH, 3, 3, 'FD');
 
+  let textY = boxTopY + 6.5;
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11);
+  pdf.setFontSize(11.2);
   pdf.setTextColor(31, 58, 95);
-  pdf.text(
-    `${record.analysis.brandName} (${record.analysis.participantName})`,
-    marginX + 4,
-    y + 3
-  );
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.5);
-  pdf.setTextColor(71, 85, 105);
-  pdf.text(`Subsektor: ${record.analysis.subsector}`, marginX + 4, y + 9.5);
-  pdf.text(
-    `Predikat: ${record.analysis.rubricVerdict}`,
-    marginX + 4,
-    y + 15.5
-  );
+  for (const line of titleLines) {
+    pdf.text(line, marginX + 4.5, textY);
+    textY += 4.8;
+  }
 
-  // Score right badge
+  textY += 0.8;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(9.2);
+  pdf.setTextColor(71, 85, 105);
+  for (const line of subsectorLines) {
+    pdf.text(line, marginX + 4.5, textY);
+    textY += 4.1;
+  }
+
+  textY += 0.8;
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(9.2);
+  pdf.setTextColor(31, 58, 95);
+  for (const line of verdictLines) {
+    pdf.text(line, marginX + 4.5, textY);
+    textY += 4.1;
+  }
+
+  // Score badge aligned right & vertically centered inside box
+  const scoreBadgeH = 16;
+  const scoreBadgeX = pageWidth - marginX - badgeW - 4;
+  const scoreBadgeY = boxTopY + (summaryBoxH - scoreBadgeH) / 2;
   const scoreColor: [number, number, number] =
     record.analysis.completenessScore >= 75
       ? [16, 185, 129]
@@ -516,131 +658,161 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
       ? [242, 140, 40]
       : [225, 29, 72];
   pdf.setFillColor(scoreColor[0], scoreColor[1], scoreColor[2]);
-  pdf.roundedRect(pageWidth - marginX - 36, y, 32, 16, 2.5, 2.5, 'F');
+  pdf.roundedRect(scoreBadgeX, scoreBadgeY, badgeW, scoreBadgeH, 2.5, 2.5, 'F');
   pdf.setTextColor(255, 255, 255);
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(13);
-  pdf.text(`${record.analysis.completenessScore}/100`, pageWidth - marginX - 20, y + 10.5, {
+  pdf.setFontSize(12.5);
+  pdf.text(
+    `${record.analysis.completenessScore}/100`,
+    scoreBadgeX + badgeW / 2,
+    scoreBadgeY + 9.2,
+    { align: 'center' }
+  );
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(6.8);
+  pdf.text('SKOR TUGAS', scoreBadgeX + badgeW / 2, scoreBadgeY + 13.4, {
     align: 'center',
   });
 
-  y += 28;
+  y = boxTopY + summaryBoxH + 8;
 
   // Document Summary
-  writeWrapped('RINGKASAN DOKUMEN', { fontSize: 10.5, bold: true, color: [31, 58, 95] });
-  y += 1.5;
-  writeWrapped(record.analysis.documentSummary, { fontSize: 9.8 });
-  y += 4;
+  drawSectionHeading('RINGKASAN DOKUMEN', [31, 58, 95], 16);
+  const summaryLines = measureLines(record.analysis.documentSummary, maxContentW, 9.6, false);
+  drawTextLines(summaryLines, marginX, 9.6, 4.4, [30, 41, 59], false);
+  y += 5;
 
   // Missing Sections
   if (record.analysis.missingSections.length > 0) {
-    ensureSpace(14);
-    writeWrapped('BAGIAN YANG MASIH KOSONG / PERLU DILENGKAPI', {
-      fontSize: 10.5,
-      bold: true,
-      color: [190, 18, 60],
-    });
-    y += 1.5;
+    drawSectionHeading('BAGIAN YANG MASIH KOSONG / PERLU DILENGKAPI', [190, 18, 60], 18);
     record.analysis.missingSections.forEach((item) => {
-      writeWrapped(`• ${item}`, { fontSize: 9.6, indentX: 3, color: [136, 19, 55] });
+      drawBulletItem(item, 'dot', [225, 29, 72], [136, 19, 55]);
     });
     y += 4;
   }
 
   // Strengths
   if (record.analysis.strengths.length > 0) {
-    ensureSpace(14);
-    writeWrapped('POIN KUAT YANG SUDAH BAGUS', {
-      fontSize: 10.5,
-      bold: true,
-      color: [15, 118, 110],
-    });
-    y += 1.5;
+    drawSectionHeading('POIN KUAT YANG SUDAH BAGUS', [15, 118, 110], 18);
     record.analysis.strengths.forEach((item) => {
-      writeWrapped(`✓ ${item}`, { fontSize: 9.6, indentX: 3 });
+      drawBulletItem(item, 'check', [16, 185, 129], [30, 41, 59]);
     });
     y += 4;
   }
 
   // Gaps
   if (record.analysis.gapsAndCorrections.length > 0) {
-    ensureSpace(14);
-    writeWrapped('CELAH & KOREKSI STRATEGIS', {
-      fontSize: 10.5,
-      bold: true,
-      color: [180, 83, 9],
-    });
-    y += 1.5;
+    drawSectionHeading('CELAH & KOREKSI STRATEGIS', [180, 83, 9], 18);
     record.analysis.gapsAndCorrections.forEach((item) => {
-      writeWrapped(`! ${item}`, { fontSize: 9.6, indentX: 3 });
+      drawBulletItem(item, 'alert', [242, 140, 40], [30, 41, 59]);
     });
     y += 4;
   }
 
-  // Actionable Recommendations
+  // Actionable Recommendations (Clean Framed Cards with Page-Break Guard)
   if (record.analysis.actionableRecommendations.length > 0) {
-    ensureSpace(18);
-    writeWrapped('REKOMENDASI PERBAIKAN KONKRET (SEBELUM -> SESUDAH)', {
-      fontSize: 10.5,
-      bold: true,
-      color: [31, 58, 95],
+    drawSectionHeading('REKOMENDASI PERBAIKAN KONKRET (SEBELUM -> SESUDAH)', [31, 58, 95], 28);
+
+    record.analysis.actionableRecommendations.forEach((rec, idx) => {
+      const cardInnerW = maxContentW - 9;
+      const areaLines = measureLines(`${idx + 1}. ${rec.area}`, cardInnerW, 10, true);
+      const currentLines = measureLines(`Saat ini: ${rec.currentDraft}`, cardInnerW, 9, false);
+      const upgradeLines = measureLines(
+        `Usulan perbaikan: ${rec.suggestedUpgrade}`,
+        cardInnerW,
+        9.3,
+        true
+      );
+      const reasonLines = measureLines(`Dampak: ${rec.reason}`, cardInnerW, 8.9, false);
+
+      const cardH =
+        areaLines.length * 4.5 +
+        currentLines.length * 4.1 +
+        upgradeLines.length * 4.3 +
+        reasonLines.length * 4.0 +
+        11;
+
+      if (cardH < pageHeight - bottomMargin - 24) {
+        ensureSpace(cardH + 3);
+      } else {
+        ensureSpace(26);
+      }
+
+      const cardTopY = y;
+      if (cardH < pageHeight - bottomMargin - cardTopY + (pageHeight - bottomMargin)) {
+        // Draw card frame when card fits cleanly on the current page
+        if (cardTopY + cardH <= pageHeight - bottomMargin) {
+          pdf.setFillColor(248, 250, 252);
+          pdf.setDrawColor(226, 232, 240);
+          pdf.roundedRect(marginX, cardTopY, maxContentW, cardH, 2.5, 2.5, 'FD');
+          pdf.setFillColor(15, 118, 110);
+          pdf.rect(marginX, cardTopY + 2, 1.3, cardH - 4, 'F');
+        }
+      }
+
+      y = cardTopY + 5.5;
+      drawTextLines(areaLines, marginX + 5.5, 10, 4.5, [31, 58, 95], true);
+      y += 0.8;
+      drawTextLines(currentLines, marginX + 5.5, 9, 4.1, [100, 116, 139], false);
+      y += 0.8;
+      drawTextLines(upgradeLines, marginX + 5.5, 9.3, 4.3, [15, 118, 110], true);
+      y += 0.8;
+      drawTextLines(reasonLines, marginX + 5.5, 8.9, 4.0, [71, 85, 105], false);
+
+      y = Math.max(y + 3.5, cardTopY + cardH + 3.5);
     });
     y += 2;
-    record.analysis.actionableRecommendations.forEach((rec, idx) => {
-      ensureSpace(22);
-      writeWrapped(`${idx + 1}. ${rec.area}`, {
-        fontSize: 10,
-        bold: true,
-        color: [31, 58, 95],
-      });
-      writeWrapped(`Saat ini: ${rec.currentDraft}`, {
-        fontSize: 9.2,
-        indentX: 4,
-        color: [100, 116, 139],
-      });
-      writeWrapped(`Usulan perbaikan: ${rec.suggestedUpgrade}`, {
-        fontSize: 9.5,
-        bold: true,
-        indentX: 4,
-        color: [15, 118, 110],
-      });
-      writeWrapped(`Dampak: ${rec.reason}`, {
-        fontSize: 9.1,
-        indentX: 4,
-        color: [71, 85, 105],
-      });
-      y += 2.5;
-    });
   }
 
   // Coaching Questions
   if (record.analysis.coachingQuestions.length > 0) {
-    ensureSpace(14);
-    writeWrapped('PERTANYAAN PEMANTIK SESI COACHING', {
-      fontSize: 10.5,
-      bold: true,
-      color: [31, 58, 95],
-    });
-    y += 1.5;
+    drawSectionHeading('PERTANYAAN PEMANTIK SESI COACHING', [31, 58, 95], 18);
     record.analysis.coachingQuestions.forEach((q, idx) => {
-      writeWrapped(`${idx + 1}. ${q}`, { fontSize: 9.6, indentX: 3 });
+      drawBulletItem(q, 'number', [31, 58, 95], [30, 41, 59], `${idx + 1}.`);
     });
     y += 4;
   }
 
-  // WA Feedback Draft
-  ensureSpace(18);
-  writeWrapped('DRAFT PESAN FEEDBACK WHATSAPP', {
-    fontSize: 10.5,
-    bold: true,
-    color: [31, 58, 95],
-  });
-  y += 1.5;
-  writeWrapped(record.analysis.whatsappFeedbackDraft, {
-    fontSize: 9.5,
-    indentX: 3,
-    color: [30, 41, 59],
-  });
+  // WA Feedback Draft (Soft Green Highlight Box)
+  drawSectionHeading('DRAFT PESAN FEEDBACK WHATSAPP', [15, 118, 110], 26);
+  const waInnerW = maxContentW - 9;
+  const waLines = measureLines(record.analysis.whatsappFeedbackDraft, waInnerW, 9.4, false);
+  const waBoxH = waLines.length * 4.3 + 9;
+
+  if (waBoxH <= pageHeight - bottomMargin - 24) {
+    ensureSpace(waBoxH + 2);
+    const boxY = y;
+    pdf.setFillColor(240, 253, 244);
+    pdf.setDrawColor(187, 247, 208);
+    pdf.roundedRect(marginX, boxY, maxContentW, waBoxH, 2.5, 2.5, 'FD');
+    y = boxY + 5.5;
+    drawTextLines(waLines, marginX + 4.5, 9.4, 4.3, [20, 83, 45], false);
+    y = boxY + waBoxH + 4;
+  } else {
+    drawTextLines(waLines, marginX + 3, 9.4, 4.3, [20, 83, 45], false);
+  }
+
+  // Page Footers Across All Pages
+  const totalPages = pdf.getNumberOfPages();
+  for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+    pdf.setPage(pageNum);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.line(marginX, pageHeight - 12, pageWidth - marginX, pageHeight - 12);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(
+      'obeeAcademy (Obeecreatives) • Rapor Coaching UMKM',
+      marginX,
+      pageHeight - 7.5
+    );
+    pdf.text(
+      `Halaman ${pageNum} dari ${totalPages}`,
+      pageWidth - marginX,
+      pageHeight - 7.5,
+      { align: 'right' }
+    );
+  }
 
   const safeSlug = (record.analysis.brandName || record.analysis.participantName || 'umkm')
     .toLowerCase()
