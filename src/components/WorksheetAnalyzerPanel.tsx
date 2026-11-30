@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   Copy,
   Download,
+  Eye,
   FileText,
   History,
   Image as ImageIcon,
@@ -13,6 +15,7 @@ import {
   Loader2,
   MessageCircle,
   Search,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Upload,
@@ -83,6 +86,7 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
 
   const [editableWaDraft, setEditableWaDraft] = useState('');
   const [copiedWaId, setCopiedWaId] = useState('');
+  const [copiedSignOffId, setCopiedSignOffId] = useState('');
   const [isSavingToCrm, setIsSavingToCrm] = useState(false);
 
   useEffect(() => {
@@ -216,6 +220,18 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
       setTimeout(() => setCopiedWaId(''), 2200);
     } catch {
       setErrorMessage('Browser memblokir salin otomatis. Silakan blok teks feedback dan tekan Ctrl+C.');
+    }
+  };
+
+  const handleCopySignOffNote = async () => {
+    const note = activeRecord?.analysis.facilitatorSignOffNote?.trim();
+    if (!note || !activeRecord) return;
+    try {
+      await navigator.clipboard.writeText(note);
+      setCopiedSignOffId(activeRecord.id);
+      setTimeout(() => setCopiedSignOffId(''), 2200);
+    } catch {
+      setErrorMessage('Browser memblokir salin otomatis. Silakan blok teks catatan dan tekan Ctrl+C.');
     }
   };
 
@@ -732,6 +748,59 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
                 )}
               </div>
 
+              {/* 4-Pillar Score Breakdown */}
+              {activeRecord.analysis.pillarScores &&
+                activeRecord.analysis.pillarScores.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#1F3A5F]">
+                      Rincian Skor per Pilar Evaluasi
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeRecord.analysis.pillarScores.map((pillar, idx) => {
+                        const pScore = Math.max(0, Math.min(100, Math.round(pillar.score || 0)));
+                        const barColorClass =
+                          pScore >= 75
+                            ? 'bg-emerald-500'
+                            : pScore >= 50
+                            ? 'bg-[#F28C28]'
+                            : 'bg-rose-500';
+                        const badgeColorClass =
+                          pScore >= 75
+                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                            : pScore >= 50
+                            ? 'text-amber-800 bg-amber-50 border-amber-200'
+                            : 'text-rose-700 bg-rose-50 border-rose-200';
+                        return (
+                          <div
+                            key={`${pillar.label}-${idx}`}
+                            className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-extrabold text-[#1F3A5F] leading-snug">
+                                {pillar.label}
+                              </span>
+                              <span
+                                className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border tabular-nums shrink-0 ${badgeColorClass}`}
+                              >
+                                {pScore}/100
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${barColorClass}`}
+                                style={{ width: `${pScore}%` }}
+                              />
+                            </div>
+                            <p className="text-[11px] text-slate-600 leading-relaxed">
+                              {pillar.note}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
               {/* Missing Sections Alert */}
               {activeRecord.analysis.missingSections.length > 0 && (
                 <div className="bg-rose-50/80 border border-rose-200 rounded-2xl p-4 space-y-2">
@@ -822,6 +891,52 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
                 </div>
               )}
 
+              {/* Visual Design Cross-Audit */}
+              {activeRecord.analysis.visualAudit &&
+                (activeRecord.analysis.visualAudit.hasVisualAttachment ||
+                  (activeRecord.analysis.visualAudit.findings &&
+                    activeRecord.analysis.visualAudit.findings.length > 0)) && (
+                  <div className="bg-cyan-50/70 border border-cyan-200 rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cyan-900">
+                      <Eye className="w-4 h-4 text-cyan-700 shrink-0" />
+                      <span>Audit Desain Visual & Konsistensi Worksheet</span>
+                    </div>
+                    {activeRecord.analysis.visualAudit.alignmentSummary && (
+                      <p className="text-xs sm:text-sm text-cyan-950 leading-relaxed font-medium">
+                        {activeRecord.analysis.visualAudit.alignmentSummary}
+                      </p>
+                    )}
+                    {activeRecord.analysis.visualAudit.findings &&
+                      activeRecord.analysis.visualAudit.findings.length > 0 && (
+                        <ul className="space-y-1.5 text-xs text-cyan-950 list-disc pl-5">
+                          {activeRecord.analysis.visualAudit.findings.map((finding, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              {finding}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                  </div>
+                )}
+
+              {/* Product Claim & Legality Compliance Alerts */}
+              {activeRecord.analysis.complianceAlerts &&
+                activeRecord.analysis.complianceAlerts.length > 0 && (
+                  <div className="bg-amber-50/90 border border-amber-300 rounded-2xl p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                      <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>Kepatuhan Klaim & Legalitas Produk</span>
+                    </div>
+                    <ul className="space-y-1.5 text-xs sm:text-sm text-amber-950 list-disc pl-5">
+                      {activeRecord.analysis.complianceAlerts.map((alertItem, idx) => (
+                        <li key={idx} className="leading-relaxed">
+                          {alertItem}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               {/* Coaching Questions */}
               {activeRecord.analysis.coachingQuestions.length > 0 && (
                 <div className="bg-[#FFF7EC] border border-[#F28C28]/25 rounded-2xl p-4 space-y-2">
@@ -837,6 +952,39 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
                   </ol>
                 </div>
               )}
+
+              {/* Facilitator Sign-Off Note (Lampiran 3) */}
+              {activeRecord.analysis.facilitatorSignOffNote &&
+                activeRecord.analysis.facilitatorSignOffNote.trim() && (
+                  <div className="bg-[#1F3A5F]/5 border border-[#1F3A5F]/20 rounded-2xl p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1F3A5F]">
+                        <ClipboardCheck className="w-4 h-4 text-[#1F3A5F] shrink-0" />
+                        <span>Catatan Paraf Mentor / Fasilitator (Lampiran 3)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopySignOffNote}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-[#1F3A5F]/25 hover:bg-slate-50 text-[#1F3A5F] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSignOffId === activeRecord.id ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span>Tersalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Salin Catatan</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic">
+                      &ldquo;{activeRecord.analysis.facilitatorSignOffNote}&rdquo;
+                    </p>
+                  </div>
+                )}
 
               {/* Editable WhatsApp Draft */}
               <div className="border border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 space-y-2.5">

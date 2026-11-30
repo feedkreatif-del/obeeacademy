@@ -20,14 +20,17 @@ export const WORKSHEET_RUBRICS: Record<ServerRubricId, RubricDefinition> = {
     id: 'value_to_closing',
     title: 'Dari Value ke Closing & Silent Selling',
     evaluationChecklist: [
-      'Evaluasi berdasarkan kerangka materi "Dari Value ke Closing & Silent Selling" obeeAcademy:',
-      '1. Target Pembeli Ideal & Profil Persona (usia, pekerjaan, masalah, kebutuhan emosional & fungsional).',
-      '2. Unique Selling Proposition (USP) & Pembeda Utama dibanding kompetitor sejenis.',
-      '3. Silent Selling / Pengalaman Pembelian Tanpa Salesman (apakah produk, tampilan, harga, dan info cara beli sudah bisa "menjual dirinya sendiri").',
-      '4. Tujuh (7) Elemen Kemasan / Visual Penjual (Hook 3 detik pertama, kejelasan manfaat, varian/ukuran, bukti kepercayaan/legalitas, harga/penawaran, ajakan bertindak/CTA, kontak/QR).',
-      '5. Copywriting: Headline / Hook yang memancing berhenti scroll + CTA yang jelas & mendesak.',
-      '6. Ide Konten Edukasi vs Konten Selling (apakah selaras dengan masalah target pasar).',
-      '7. Skrip Closing 3 Kalimat untuk WhatsApp / DM (sapaan hangat -> validasi kebutuhan -> penawaran/arahan transfer jelas).',
+      'Evaluasi persis mengikuti struktur resmi 3 Lampiran "Dari Value ke Closing & Silent Selling" (GEKRAFS PartnerUp / obeeAcademy):',
+      'LAMPIRAN 1 — LEMBAR KERJA 1 (Dari Value ke Closing):',
+      '1. Langkah 1 (Value Proposition Canvas): Keselarasan 6 kotak antara Customer Profile (Jobs, Pains, Gains) dan Value Map (Products/Services, Pain Relievers, Gain Creators).',
+      '2. Langkah 2 (Universal Offer — 3 Tuas): Kelengkapan & ketajaman Risk Reversal (jaminan nyata), Friction Reducer/Value-Add Bundling (bonus ringan bernilai tinggi), dan Natural Scarcity & Urgency (alasan masuk akal pesan sekarang tanpa klise).',
+      '3. Langkah 3 (Strategi & Psikologi Harga): Price Anchoring (urutan varian tertinggi/terlengkap lebih dulu, atau unit economics Rp/mL / Rp/pcs) dan Pricing Framing (nominal Rp konkret + perbandingan nilai nyata).',
+      '4. Langkah 4 (Active Selling — D-A-R-E & Negotiation): Kelengkapan Diagnose (gali kebutuhan sebelum sebut harga), Amplify & Recommend, serta Skenario A (Mirroring/Calibrated Question) & Skenario B (Labeling/Pattern).',
+      '5. Kepatuhan Klaim & Legalitas: Periksa kesesuaian izin edar/sertifikasi (Halal, BPOM, PIRT, HAKI) serta kehati-hatian klaim sensitif (misal klaim kesehatan/lambung pada F&B/herbal).',
+      'LAMPIRAN 2 — LEMBAR KERJA 2 (Praktik Silent Selling — Kartu Display / Table Tent / Brosur):',
+      '6. Hook 3 Detik Pertama (Judul Utama 7–10 kata + Sub-judul), 3 Trust Signals yang sinkron dengan Pains, Offer & Harga Konkret + Garansi, serta CTA lengkap (Kalimat Ajakan + Nomor WA tertulis/Link + QR Code/Kupon).',
+      'LAMPIRAN 3 & BUKTI VISUAL EKSEKUSI:',
+      '7. Lampiran 3 (Komitmen Eksekusi 7 Hari Hari 1–7 + Tanda Tangan) & Audit Desain Visual (jika peserta melampirkan poster/brosur/table tent nyata): cek keselarasan urutan Price Anchoring teks vs desain kiri-ke-kanan, keterbacaan visual, serta ketersediaan nomor WA tertulis di samping QR Code.',
     ].join('\n'),
   },
   value_proposition: {
@@ -246,6 +249,56 @@ const WORKSHEET_ANALYSIS_SCHEMA: Schema = {
       type: Type.STRING,
       description: 'Predikat singkat seperti "Fondasi Bagus, Perlu Dipertajam", "Perlu Dilengkapi Dulu", atau "Siap Eksekusi & Closing".',
     },
+    pillarScores: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: {
+            type: Type.STRING,
+            description: 'Nama pilar (misal: Value & Penawaran, Strategi Harga, Skrip Closing & Silent Selling, Eksekusi & Visual).',
+          },
+          score: {
+            type: Type.INTEGER,
+            description: 'Skor pilar 0 hingga 100.',
+          },
+          note: {
+            type: Type.STRING,
+            description: 'Catatan 1 kalimat singkat kenapa pilar ini mendapat skor tersebut.',
+          },
+        },
+        required: ['label', 'score', 'note'],
+      },
+      description: 'Tepat 4 rincian sub-skor per pilar utama sesuai rubrik aktif.',
+    },
+    visualAudit: {
+      type: Type.OBJECT,
+      properties: {
+        hasVisualAttachment: {
+          type: Type.BOOLEAN,
+          description: 'True jika dokumen/foto menyertakan desain nyata seperti poster katalog, brosur, table tent, kartu display, atau foto kemasan produk; false jika hanya berisi lembar kerja teks/tulisan tangan.',
+        },
+        alignmentSummary: {
+          type: Type.STRING,
+          description: 'Ringkasan 1-3 kalimat kesesuaian antara konsep di worksheet teks dengan desain visual yang dilampirkan (atau jelaskan bahwa belum ada lampiran visual desain).',
+        },
+        findings: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: '2-4 temuan konkret desain visual (contoh: urutan baca harga kiri-ke-kanan vs Price Anchoring, keberadaan nomor WA tertulis di samping QR, keterbacaan hook 3 detik, logo legalitas). Kosongkan [] jika tidak ada lampiran visual.',
+        },
+      },
+      required: ['hasVisualAttachment', 'alignmentSummary', 'findings'],
+    },
+    complianceAlerts: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Poin kepatuhan klaim produk, keamanan konsumsi (misal keluhan kesehatan/lambung), serta kelengkapan izin edar/legalitas (BPOM/PIRT/Halal/SNI) bila relevan; kosongkan [] jika aman atau tidak berlaku.',
+    },
+    facilitatorSignOffNote: {
+      type: Type.STRING,
+      description: 'Catatan padat 2-3 kalimat siap tulis oleh mentor/fasilitator pada kolom Paraf Mentor di Lampiran 3.',
+    },
     missingSections: {
       type: Type.ARRAY,
       items: { type: Type.STRING },
@@ -304,6 +357,10 @@ const WORKSHEET_ANALYSIS_SCHEMA: Schema = {
     'documentSummary',
     'completenessScore',
     'rubricVerdict',
+    'pillarScores',
+    'visualAudit',
+    'complianceAlerts',
+    'facilitatorSignOffNote',
     'missingSections',
     'strengths',
     'gapsAndCorrections',
@@ -442,10 +499,12 @@ export async function handleWorksheetAnalyzeRequest(params: {
       ? `INSTRUKSI FOKUS TAMBAHAN DARI MENTOR:\n${customInstruction}\n`
       : '',
     'ATURAN ANALISA:',
-    '- Baca seluruh halaman dengan cermat termasuk tulisan tangan, poin yang dicoret, kotak kosong, atau catatan tepi.',
-    '- Jika ada bagian lembar kerja yang terlihat kosong/belum diisi atau halaman terpotong, sebutkan secara jujur dan spesifik di `missingSections` serta perhitungkan dalam `completenessScore` (0-100).',
+    '- Baca seluruh halaman dengan cermat termasuk tulisan tangan, poin yang dicoret, kotak kosong, catatan tepi, Lampiran 3 (Komitmen 7 Hari), maupun poster/desain kemasan yang dilampirkan.',
+    '- Jika ada bagian lembar kerja yang terlihat kosong/belum diisi atau halaman terpotong, sebutkan secara jujur dan spesifik di `missingSections` serta perhitungkan dalam `completenessScore` (0-100) dan 4 `pillarScores`.',
+    '- Jika ada lampiran visual/desain nyata (poster harga, brosur, table tent, kemasan), isi `visualAudit.hasVisualAttachment = true` dan bandingkan konsistensinya dengan teks di worksheet (misal urutan harga kiri-ke-kanan, nomor WA tertulis selain QR Code, keterbacaan hook). Jika tidak ada desain visual terlampir, set `hasVisualAttachment = false`.',
+    '- Periksa aspek kepatuhan klaim & legalitas (`complianceAlerts`), misalnya kehati-hatian klaim kesehatan/lambung, kejelasan izin Halal/BPOM/PIRT, atau janji stok/garansi yang perlu diselaraskan.',
     '- Jangan mengarang isi jawaban peserta yang tidak tertulis di lampiran; bedakan dengan jelas antara isi peserta saat ini (`currentDraft`) dan usulan peningkatan dari mentor (`suggestedUpgrade`).',
-    '- Pastikan contoh perbaikan sangat kontekstual dengan nama usaha, produk, dan target pasar peserta tersebut.',
+    '- Pastikan contoh perbaikan sangat kontekstual dengan nama usaha, produk, dan target pasar peserta tersebut, serta tulis `facilitatorSignOffNote` (2-3 kalimat padat siap ditulis pada kolom Paraf Mentor Lampiran 3).',
     '- Tulis seluruh output dalam Bahasa Indonesia yang hangat, memberdayakan UMKM, lugas, dan profesional.',
   ]
     .filter(Boolean)
@@ -528,6 +587,52 @@ export async function handleWorksheetAnalyzeRequest(params: {
             : 'Meningkatkan kejelasan nilai dan peluang closing.',
       }));
 
+    const rawPillarScores = Array.isArray(parsedJson.pillarScores)
+      ? parsedJson.pillarScores
+      : [];
+    const pillarScores = rawPillarScores
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .slice(0, 4)
+      .map((item) => {
+        const s = Number(item.score);
+        return {
+          label:
+            typeof item.label === 'string' && item.label.trim()
+              ? item.label.trim()
+              : 'Pilar Evaluasi',
+          score: Number.isFinite(s) ? Math.max(0, Math.min(100, Math.round(s))) : completenessScore,
+          note: typeof item.note === 'string' && item.note.trim() ? item.note.trim() : '-',
+        };
+      });
+
+    const rawVisualAudit =
+      parsedJson.visualAudit && typeof parsedJson.visualAudit === 'object'
+        ? (parsedJson.visualAudit as Record<string, unknown>)
+        : null;
+    const visualAudit = rawVisualAudit
+      ? {
+          hasVisualAttachment: Boolean(rawVisualAudit.hasVisualAttachment),
+          alignmentSummary:
+            typeof rawVisualAudit.alignmentSummary === 'string' &&
+            rawVisualAudit.alignmentSummary.trim()
+              ? rawVisualAudit.alignmentSummary.trim()
+              : 'Belum ada lampiran visual desain (poster/table tent/kemasan) terpisah pada berkas ini.',
+          findings: sanitizeStringArray(rawVisualAudit.findings),
+        }
+      : {
+          hasVisualAttachment: false,
+          alignmentSummary:
+            'Belum ada lampiran visual desain (poster/table tent/kemasan) terpisah pada berkas ini.',
+          findings: [],
+        };
+
+    const complianceAlerts = sanitizeStringArray(parsedJson.complianceAlerts);
+    const facilitatorSignOffNote =
+      typeof parsedJson.facilitatorSignOffNote === 'string' &&
+      parsedJson.facilitatorSignOffNote.trim()
+        ? parsedJson.facilitatorSignOffNote.trim()
+        : '';
+
     const normalizedAnalysis = {
       participantName:
         typeof parsedJson.participantName === 'string' && parsedJson.participantName.trim()
@@ -554,6 +659,10 @@ export async function handleWorksheetAnalyzeRequest(params: {
           : completenessScore >= 50
           ? 'Cukup Baik, Perlu Dilengkapi'
           : 'Perlu Pengisian Ulang Bagian Inti',
+      pillarScores,
+      visualAudit,
+      complianceAlerts,
+      facilitatorSignOffNote,
       missingSections: sanitizeStringArray(parsedJson.missingSections),
       strengths: sanitizeStringArray(parsedJson.strengths),
       gapsAndCorrections: sanitizeStringArray(parsedJson.gapsAndCorrections),

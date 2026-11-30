@@ -243,6 +243,18 @@ export interface WorksheetRecommendationItem {
   reason: string;
 }
 
+export interface WorksheetPillarScoreItem {
+  label: string;
+  score: number;
+  note: string;
+}
+
+export interface WorksheetVisualAudit {
+  hasVisualAttachment: boolean;
+  alignmentSummary: string;
+  findings: string[];
+}
+
 export interface WorksheetAnalysisOutput {
   participantName: string;
   brandName: string;
@@ -250,6 +262,10 @@ export interface WorksheetAnalysisOutput {
   documentSummary: string;
   completenessScore: number;
   rubricVerdict: string;
+  pillarScores?: WorksheetPillarScoreItem[];
+  visualAudit?: WorksheetVisualAudit;
+  complianceAlerts?: string[];
+  facilitatorSignOffNote?: string;
   missingSections: string[];
   strengths: string[];
   gapsAndCorrections: string[];

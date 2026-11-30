@@ -22,9 +22,9 @@ export const WORKSHEET_RUBRIC_OPTIONS: WorksheetRubricOption[] = [
     title: 'Dari Value ke Closing & Silent Selling',
     shortLabel: 'Value ke Closing',
     description:
-      'Menilai Target Pembeli Ideal, USP, Silent Selling, 7 Elemen Kemasan/Visual, Hook Copywriting, Ide Konten & Skrip Closing 3 Kalimat.',
+      'Evaluasi 3 Lampiran resmi: Lampiran 1 (VPC, Universal Offer 3 Tuas, Price Anchoring & D-A-R-E), Lampiran 2 (Silent Selling: Hook 7–10 kata, 3 Trust Signals, Offer & CTA), Lampiran 3 (Komitmen 7 Hari), Kepatuhan Klaim/Legalitas & Audit Desain Visual.',
     defaultHint:
-      'Contoh: Cek apakah target pembeli masih terlalu umum dan buat skrip WA siap pakai.',
+      'Contoh: Cek urutan Price Anchoring vs desain poster dan siapkan skrip WA siap pakai.',
   },
   {
     id: 'value_proposition',
@@ -682,6 +682,95 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
   drawTextLines(summaryLines, marginX, 9.6, 4.4, [30, 41, 59], false);
   y += 5;
 
+  // 4-Pillar Score Breakdown (Optional for backward compatibility)
+  const pillarScores = Array.isArray(record.analysis.pillarScores)
+    ? record.analysis.pillarScores
+    : [];
+  if (pillarScores.length > 0) {
+    drawSectionHeading('RINCIAN SKOR PER PILAR EVALUASI', [31, 58, 95], 28);
+    const colGap = 4;
+    const colW = (maxContentW - colGap) / 2;
+    const innerPad = 3.8;
+    const textInnerW = colW - innerPad * 2;
+
+    for (let i = 0; i < pillarScores.length; i += 2) {
+      const rowItems = pillarScores.slice(i, i + 2);
+      const preparedRow = rowItems.map((pillar) => {
+        const labelLines = measureLines(pillar.label, textInnerW - 16, 8.9, true);
+        const noteLines = measureLines(pillar.note, textInnerW, 8.2, false);
+        const cardH =
+          Math.max(labelLines.length * 3.9, 4.2) +
+          4.5 +
+          noteLines.length * 3.7 +
+          6.5;
+        return { pillar, labelLines, noteLines, cardH };
+      });
+
+      const rowH = Math.max(...preparedRow.map((p) => p.cardH), 20);
+      ensureSpace(rowH + 4);
+      const rowTopY = y;
+
+      preparedRow.forEach((item, colIdx) => {
+        const cardX = marginX + colIdx * (colW + colGap);
+        const pScore = Math.max(0, Math.min(100, Math.round(Number(item.pillar.score) || 0)));
+        const barColor: [number, number, number] =
+          pScore >= 75
+            ? [16, 185, 129]
+            : pScore >= 50
+            ? [242, 140, 40]
+            : [225, 29, 72];
+
+        pdf.setFillColor(248, 250, 252);
+        pdf.setDrawColor(226, 232, 240);
+        pdf.roundedRect(cardX, rowTopY, colW, rowH, 2.2, 2.2, 'FD');
+
+        let cy = rowTopY + 5.2;
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8.9);
+        pdf.setTextColor(31, 58, 95);
+        for (const line of item.labelLines) {
+          pdf.text(line, cardX + innerPad, cy);
+          cy += 3.9;
+        }
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9.2);
+        pdf.setTextColor(barColor[0], barColor[1], barColor[2]);
+        pdf.text(`${pScore}/100`, cardX + colW - innerPad, rowTopY + 5.2, {
+          align: 'right',
+        });
+
+        const barY = Math.max(cy, rowTopY + 7.5);
+        pdf.setFillColor(226, 232, 240);
+        pdf.roundedRect(cardX + innerPad, barY, textInnerW, 1.8, 0.9, 0.9, 'F');
+        if (pScore > 0) {
+          pdf.setFillColor(barColor[0], barColor[1], barColor[2]);
+          pdf.roundedRect(
+            cardX + innerPad,
+            barY,
+            Math.max(2, (textInnerW * pScore) / 100),
+            1.8,
+            0.9,
+            0.9,
+            'F'
+          );
+        }
+
+        let ny = barY + 5.2;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.2);
+        pdf.setTextColor(71, 85, 105);
+        for (const nLine of item.noteLines) {
+          pdf.text(nLine, cardX + innerPad, ny);
+          ny += 3.7;
+        }
+      });
+
+      y = rowTopY + rowH + 3.5;
+    }
+    y += 2;
+  }
+
   // Missing Sections
   if (record.analysis.missingSections.length > 0) {
     drawSectionHeading('BAGIAN YANG MASIH KOSONG / PERLU DILENGKAPI', [190, 18, 60], 18);
@@ -764,6 +853,39 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
     y += 2;
   }
 
+  // Visual Design Cross-Audit (only when visual attachment or concrete findings exist)
+  const visualAudit = record.analysis.visualAudit;
+  if (
+    visualAudit &&
+    (visualAudit.hasVisualAttachment ||
+      (Array.isArray(visualAudit.findings) && visualAudit.findings.length > 0))
+  ) {
+    drawSectionHeading('AUDIT DESAIN VISUAL & KONSISTENSI WORKSHEET', [14, 116, 144], 20);
+    if (visualAudit.alignmentSummary) {
+      const alignLines = measureLines(visualAudit.alignmentSummary, maxContentW, 9.4, false);
+      drawTextLines(alignLines, marginX, 9.4, 4.3, [30, 41, 59], false);
+      y += 2;
+    }
+    if (Array.isArray(visualAudit.findings)) {
+      visualAudit.findings.forEach((finding) => {
+        drawBulletItem(finding, 'dot', [14, 116, 144], [30, 41, 59]);
+      });
+    }
+    y += 4;
+  }
+
+  // Product Claim & Legality Compliance Alerts
+  const complianceAlerts = Array.isArray(record.analysis.complianceAlerts)
+    ? record.analysis.complianceAlerts
+    : [];
+  if (complianceAlerts.length > 0) {
+    drawSectionHeading('KEPATUHAN KLAIM & LEGALITAS PRODUK', [180, 83, 9], 18);
+    complianceAlerts.forEach((alertItem) => {
+      drawBulletItem(alertItem, 'alert', [217, 119, 6], [120, 53, 15]);
+    });
+    y += 4;
+  }
+
   // Coaching Questions
   if (record.analysis.coachingQuestions.length > 0) {
     drawSectionHeading('PERTANYAAN PEMANTIK SESI COACHING', [31, 58, 95], 18);
@@ -771,6 +893,31 @@ export function exportWorksheetAnalysisPdf(record: WorksheetAnalysisRecord): voi
       drawBulletItem(q, 'number', [31, 58, 95], [30, 41, 59], `${idx + 1}.`);
     });
     y += 4;
+  }
+
+  // Facilitator Sign-Off Note (Lampiran 3)
+  const signOffNote = (record.analysis.facilitatorSignOffNote || '').trim();
+  if (signOffNote) {
+    drawSectionHeading('CATATAN PARAF FASILITATOR (LAMPIRAN 3)', [31, 58, 95], 24);
+    const signOffInnerW = maxContentW - 10;
+    const signOffLines = measureLines(signOffNote, signOffInnerW, 9.3, false);
+    const signOffBoxH = signOffLines.length * 4.3 + 9;
+
+    if (signOffBoxH <= pageHeight - bottomMargin - 24) {
+      ensureSpace(signOffBoxH + 2);
+      const boxY = y;
+      pdf.setFillColor(241, 245, 249);
+      pdf.setDrawColor(148, 163, 184);
+      pdf.roundedRect(marginX, boxY, maxContentW, signOffBoxH, 2.5, 2.5, 'FD');
+      pdf.setFillColor(31, 58, 95);
+      pdf.rect(marginX, boxY + 2, 1.4, signOffBoxH - 4, 'F');
+      y = boxY + 5.5;
+      drawTextLines(signOffLines, marginX + 5.5, 9.3, 4.3, [30, 41, 59], false);
+      y = boxY + signOffBoxH + 5;
+    } else {
+      drawTextLines(signOffLines, marginX + 3, 9.3, 4.3, [30, 41, 59], false);
+      y += 4;
+    }
   }
 
   // WA Feedback Draft (Soft Green Highlight Box)
