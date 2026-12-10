@@ -74,6 +74,17 @@
           "maxLength": 120,
           "description": "Title of the active seminar session"
         },
+        "eventCode": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Active client/batch event isolation code"
+        },
+        "eventClientName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client organization, community, or company hosting the event"
+        },
         "updatedAt": {
           "type": "integer",
           "description": "Timestamp of last state update in ms"
@@ -215,6 +226,12 @@
           "maxLength": 200,
           "description": "Optional warm feedback note from presenter/moderator"
         },
+        "eventCode": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Event batch isolation code"
+        },
         "ts": {
           "type": "integer",
           "description": "Submission timestamp in ms"
@@ -277,6 +294,12 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Client identifier"
         },
+        "eventCode": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Event batch isolation code"
+        },
         "ts": {
           "type": "integer",
           "description": "Submission timestamp in ms"
@@ -325,6 +348,12 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Participant device ID"
+        },
+        "eventCode": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Event batch isolation code"
         },
         "ts": {
           "type": "integer",
@@ -691,6 +720,57 @@
         "whatsapp",
         "ts"
       ]
+    },
+    "CohostMember": {
+      "title": "CohostMember",
+      "description": "Invited Co-Host or Moderator email allowed to unlock moderation, presenter, or AI mentor tools",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Normalized lowercase Google email of co-host or moderator"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable name of the co-host/moderator"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["moderator", "cohost_mentor"],
+          "description": "Role permission tier: moderator (stage/Q&A/LPJ) or cohost_mentor (includes CRM & Bedah Tugas AI)"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this co-host access is currently active"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Owner email that authorized this co-host"
+        },
+        "createdAt": {
+          "type": "integer",
+          "description": "Creation timestamp in ms"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Last update timestamp in ms"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "active",
+        "addedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -729,6 +809,10 @@
     "/unlock_contacts/{contactId}": {
       "schema": { "$ref": "#/entities/UnlockContact" },
       "description": "Admin-only WhatsApp contact details isolated from public voting feeds"
+    },
+    "/cohosts/{emailHash}": {
+      "schema": { "$ref": "#/entities/CohostMember" },
+      "description": "Email-hashed Co-Host and Moderator permissions managed by primary owner"
     }
   }
 }

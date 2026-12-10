@@ -5,7 +5,7 @@ import { db, formatGoogleAuthError } from '../firebase';
 import {
   clearFailedPinAttempts,
   getPinCooldownRemainingMs,
-  isAuthorizedMentorUser,
+  isAuthorizedPresenterOrModeratorUser,
   PresenterPinConfig,
   recordFailedPinAttempt,
   setPresenterPin,
@@ -46,6 +46,7 @@ interface PresenterAuthModalProps {
   onOpenGuide: () => void;
   isPublicContext?: boolean;
   mentorUser?: User | null;
+  cohostTier?: 'owner' | 'cohost_mentor' | 'moderator' | 'none';
   onLoginMentorGoogle?: () => Promise<void>;
   onLoginMentorRedirect?: () => Promise<void>;
 }
@@ -61,6 +62,7 @@ export const PresenterAuthModal: React.FC<PresenterAuthModalProps> = ({
   onOpenGuide,
   isPublicContext = false,
   mentorUser = null,
+  cohostTier = 'none',
   onLoginMentorGoogle,
   onLoginMentorRedirect,
 }) => {
@@ -99,7 +101,15 @@ export const PresenterAuthModal: React.FC<PresenterAuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isMentorVerified = isAuthorizedMentorUser(mentorUser);
+  const isMentorVerified = isAuthorizedPresenterOrModeratorUser(mentorUser, cohostTier);
+  const roleBadgeLabel =
+    cohostTier === 'owner'
+      ? 'Pemilik Utama'
+      : cohostTier === 'cohost_mentor'
+      ? 'Co-Host Mentor'
+      : cohostTier === 'moderator'
+      ? 'Moderator Tim'
+      : 'Terverifikasi';
   const canClaimInitialPin = !isPublicContext || isMentorVerified;
 
   const markSessionUnlocked = () => {
@@ -328,11 +338,11 @@ export const PresenterAuthModal: React.FC<PresenterAuthModalProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-[#1F3A5F] flex items-center gap-1.5">
                     <UserCheck className="w-4 h-4 text-[#2A9D8F]" />
-                    <span>Verifikasi Akun Google Mentor</span>
+                    <span>Verifikasi Akun Google Mentor / Co-Host</span>
                   </span>
                   {isMentorVerified && (
                     <span className="text-[10px] font-extrabold bg-emerald-600 text-white px-2 py-0.5 rounded-full">
-                      Terverifikasi
+                      {roleBadgeLabel}
                     </span>
                   )}
                 </div>
@@ -344,14 +354,14 @@ export const PresenterAuthModal: React.FC<PresenterAuthModalProps> = ({
                     className="w-full py-2.5 px-4 bg-[#2A9D8F] hover:bg-[#218276] text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Masuk sebagai Mentor ({mentorUser?.email})</span>
+                    <span>Masuk sebagai {roleBadgeLabel} ({mentorUser?.email})</span>
                   </button>
                 ) : (
                   <>
                     <p className="text-[11px] text-[#1F3A5F]/75 leading-relaxed">
                       {mentorUser?.email
-                        ? `Akun Google saat ini (${mentorUser.email}) bukan akun mentor resmi. Ganti ke akun mentor terdaftar atau gunakan PIN rahasia pemateri.`
-                        : 'Masuk cepat menggunakan Akun Google Mentor resmi tanpa perlu mengetik PIN.'}
+                        ? `Akun Google saat ini (${mentorUser.email}) belum terdaftar sebagai mentor atau Co-Host/Moderator aktif. Ganti akun terdaftar atau gunakan PIN pemateri.`
+                        : 'Masuk cepat menggunakan Akun Google Mentor atau Co-Host/Moderator terdaftar tanpa mengetik PIN.'}
                     </p>
                     {onLoginMentorGoogle && (
                       <div className="flex flex-wrap items-center gap-2">

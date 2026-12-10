@@ -44,6 +44,8 @@ import {
 
 interface WorksheetAnalyzerPanelProps {
   contacts: UnlockContactDoc[];
+  activeEventCode?: string;
+  activeEventLabel?: string;
   onUpdateLeadCrm: (
     contactId: string,
     updates: {
@@ -65,6 +67,8 @@ function normalizeWaDigits(raw: string): string {
 
 export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
   contacts,
+  activeEventCode,
+  activeEventLabel,
   onUpdateLeadCrm,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -83,6 +87,7 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
   const [history, setHistory] = useState<WorksheetAnalysisRecord[]>([]);
   const [activeRecordId, setActiveRecordId] = useState<string>('');
   const [historySearch, setHistorySearch] = useState('');
+  const [historyEventScope, setHistoryEventScope] = useState<'all' | 'active'>('all');
 
   const [editableWaDraft, setEditableWaDraft] = useState('');
   const [copiedWaId, setCopiedWaId] = useState('');
@@ -122,12 +127,16 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
 
   const filteredHistory = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
-    if (!q) return history;
     return history.filter((item) => {
-      const target = `${item.analysis.brandName} ${item.analysis.participantName} ${item.analysis.subsector} ${item.rubricTitle}`.toLowerCase();
+      if (historyEventScope === 'active' && activeEventCode) {
+        const itemCode = item.eventCode || 'default';
+        if (itemCode !== activeEventCode) return false;
+      }
+      if (!q) return true;
+      const target = `${item.analysis.brandName} ${item.analysis.participantName} ${item.analysis.subsector} ${item.rubricTitle} ${item.eventLabel || ''}`.toLowerCase();
       return target.includes(q);
     });
-  }, [history, historySearch]);
+  }, [history, historySearch, historyEventScope, activeEventCode]);
 
   const linkedContactForActive = useMemo(() => {
     const cid = activeRecord?.linkedContactId || linkedContactId;
@@ -186,6 +195,8 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
         linkedContactLabel: matchedContact
           ? `${matchedContact.businessName} (${matchedContact.displayName})`
           : undefined,
+        eventCode: activeEventCode || undefined,
+        eventLabel: activeEventLabel || undefined,
         files: buildFileMetaList(selectedFiles),
         analysis: result.analysis,
         createdAt: Date.now(),
@@ -545,15 +556,43 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
             </div>
 
             {history.length > 0 && (
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={historySearch}
-                  onChange={(e) => setHistorySearch(e.target.value)}
-                  placeholder="Cari nama brand / peserta..."
-                  className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
-                />
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder="Cari nama brand / peserta..."
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                {activeEventCode && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryEventScope('all')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        historyEventScope === 'all'
+                          ? 'bg-[#1F3A5F] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Semua Acara ({history.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryEventScope('active')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer truncate max-w-[200px] ${
+                        historyEventScope === 'active'
+                          ? 'bg-[#F28C28] text-white'
+                          : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      }`}
+                    >
+                      Acara Aktif
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

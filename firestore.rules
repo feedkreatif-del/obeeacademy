@@ -22,11 +22,41 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isPrimaryOwner() {
+      return isSignedIn() &&
+        request.auth.token.email == "feedkreatif@gmail.com" &&
+        request.auth.token.email_verified == true;
+    }
+
+    function currentUserEmailHash() {
+      return hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower();
+    }
+
+    function isActiveCohost() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/cohosts/$(currentUserEmailHash())) &&
+        get(/databases/$(database)/documents/cohosts/$(currentUserEmailHash())).data.active == true;
+    }
+
+    function isActiveCohostMentor() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/cohosts/$(currentUserEmailHash())) &&
+        get(/databases/$(database)/documents/cohosts/$(currentUserEmailHash())).data.active == true &&
+        get(/databases/$(database)/documents/cohosts/$(currentUserEmailHash())).data.role == 'cohost_mentor';
+    }
+
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email == "feedkreatif@gmail.com" && request.auth.token.email_verified == true) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isPrimaryOwner() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isActiveCohost();
+    }
+
+    function isMentorPiiAuthorized() {
+      return isPrimaryOwner() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isActiveCohostMentor();
     }
 
     function isValidSessionState(data) {
@@ -57,6 +87,8 @@ service cloud.firestore {
         'externalEmbedUrl',
         'externalPlatform',
         'sessionName',
+        'eventCode',
+        'eventClientName',
         'updatedAt'
       ]) &&
       data.activeQuestion is int && data.activeQuestion >= 0 && data.activeQuestion <= 30 &&
@@ -74,6 +106,8 @@ service cloud.firestore {
       data.externalEmbedUrl is string && data.externalEmbedUrl.size() <= 500 &&
       data.externalPlatform is string && data.externalPlatform in ['slido', 'mentimeter', 'custom'] &&
       data.sessionName is string && data.sessionName.size() <= 120 &&
+      (!('eventCode' in data) || isValidId(data.eventCode)) &&
+      (!('eventClientName' in data) || (data.eventClientName is string && data.eventClientName.size() <= 100)) &&
       data.updatedAt is int;
     }
 
@@ -142,6 +176,7 @@ service cloud.firestore {
         'spotlightSize',
         'likes',
         'mentorNote',
+        'eventCode',
         'ts'
       ]) &&
       data.q is int && data.q >= 0 && data.q <= 30 &&
@@ -154,6 +189,7 @@ service cloud.firestore {
       (!('spotlightSize' in data) || (data.spotlightSize is string && data.spotlightSize in ['besar', 'kecil'])) &&
       data.likes is int && data.likes >= 0 && data.likes <= 100000 &&
       data.mentorNote is string && data.mentorNote.size() <= 200 &&
+      (!('eventCode' in data) || isValidId(data.eventCode)) &&
       data.ts is int;
     }
 
@@ -178,6 +214,7 @@ service cloud.firestore {
         'status',
         'star',
         'participantId',
+        'eventCode',
         'ts'
       ]) &&
       data.text is string && data.text.size() >= 1 && data.text.size() <= 250 &&
@@ -188,6 +225,7 @@ service cloud.firestore {
       data.status is string && data.status in ['pending', 'approved', 'hidden', 'answered'] &&
       data.star is bool &&
       data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 64 && data.participantId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      (!('eventCode' in data) || isValidId(data.eventCode)) &&
       data.ts is int;
     }
 
@@ -206,6 +244,7 @@ service cloud.firestore {
         'customWord',
         'businessName',
         'participantId',
+        'eventCode',
         'ts'
       ]) &&
       data.pollId is string && data.pollId.size() >= 1 && data.pollId.size() <= 64 && data.pollId.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -213,6 +252,7 @@ service cloud.firestore {
       data.customWord is string && data.customWord.size() <= 40 &&
       data.businessName is string && data.businessName.size() <= 60 &&
       data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 64 && data.participantId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      (!('eventCode' in data) || isValidId(data.eventCode)) &&
       data.ts is int;
     }
 
@@ -424,6 +464,8 @@ service cloud.firestore {
           'externalEmbedUrl',
           'externalPlatform',
           'sessionName',
+          'eventCode',
+          'eventClientName',
           'updatedAt'
         ])
       );
@@ -589,15 +631,15 @@ service cloud.firestore {
       allow delete: if isValidId(voteId);
     }
 
-    // Class Unlock Private Contacts & UMKM Lead Database (PII Isolated: WhatsApp & Instagram readable only by verified mentor admin)
+    // Class Unlock Private Contacts & UMKM Lead Database (PII Isolated: WhatsApp & Instagram readable only by primary owner or Co-Host Mentor)
     match /unlock_contacts/{contactId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isMentorPiiAuthorized();
       allow create: if isValidId(contactId) &&
         isValidUnlockContact(incoming()) &&
         incoming().voteId == contactId &&
         existsAfter(/databases/$(database)/documents/unlock_votes/$(contactId)) &&
         (
-          isAdmin() ||
+          isMentorPiiAuthorized() ||
           (
             (!('leadStage' in incoming()) || incoming().leadStage == 'lead_baru') &&
             (!('mentorNotes' in incoming()) || incoming().mentorNotes == '') &&
@@ -606,7 +648,7 @@ service cloud.firestore {
           )
         );
       allow update: if isValidId(contactId) && isValidUnlockContact(incoming()) && (
-        isAdmin() ||
+        isMentorPiiAuthorized() ||
         (
           incoming().campaignId == existing().campaignId &&
           incoming().voteId == existing().voteId &&
@@ -631,7 +673,51 @@ service cloud.firestore {
           ])
         )
       );
-      allow delete: if isAdmin();
+      allow delete: if isMentorPiiAuthorized();
+    }
+
+    function isValidCohostMember(data) {
+      return data.keys().hasAll([
+        'email',
+        'displayName',
+        'role',
+        'active',
+        'addedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'email',
+        'displayName',
+        'role',
+        'active',
+        'addedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.role is string && data.role in ['moderator', 'cohost_mentor'] &&
+      data.active is bool &&
+      data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 120 &&
+      data.createdAt is int &&
+      data.updatedAt is int;
+    }
+
+    // Email-hashed Co-Host & Moderator access control managed strictly by Primary Owner
+    match /cohosts/{emailHash} {
+      allow get: if isValidId(emailHash) && (
+        isPrimaryOwner() ||
+        (isSignedIn() && request.auth.token.email_verified == true && currentUserEmailHash() == emailHash)
+      );
+      allow list: if isPrimaryOwner();
+      allow create: if isPrimaryOwner() && isValidId(emailHash) && isValidCohostMember(incoming());
+      allow update: if isPrimaryOwner() &&
+        isValidId(emailHash) &&
+        isValidCohostMember(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isPrimaryOwner() && isValidId(emailHash);
     }
   }
 }

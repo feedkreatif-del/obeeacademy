@@ -108,9 +108,12 @@ interface ClassUnlockPortalViewProps {
   contacts: UnlockContactDoc[];
   participantId: string;
   isVerifiedMentorAdmin: boolean;
+  cohostTier?: 'owner' | 'cohost_mentor' | 'moderator' | 'none';
   mentorEmail: string | null;
   mentorAuthExternalError?: string;
   initialHighlightedMaterialId?: string | null;
+  activeEventCode?: string;
+  activeEventLabel?: string;
   onLoginMentorGoogle: () => Promise<void>;
   onLoginMentorRedirect?: () => Promise<void>;
   onLogoutMentorGoogle: () => Promise<void>;
@@ -243,9 +246,12 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
   contacts,
   participantId,
   isVerifiedMentorAdmin,
+  cohostTier = 'none',
   mentorEmail,
   mentorAuthExternalError,
   initialHighlightedMaterialId,
+  activeEventCode,
+  activeEventLabel,
   onLoginMentorGoogle,
   onLoginMentorRedirect,
   onLogoutMentorGoogle,
@@ -3786,11 +3792,11 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
                       Database Kontak WhatsApp & Instagram Terproteksi
                     </span>
                     <span className="block leading-relaxed">
-                      Login dengan akun Google mentor terverifikasi (feedkreatif@gmail.com) untuk membuka Bank Database UMKM, audit profil Instagram peserta, kirim pengingat H-1, serta mengelola pipeline prospek klien.
+                      Login dengan akun Google Pemilik Utama (feedkreatif@gmail.com) atau Co-Host Mentor terdaftar untuk membuka Bank Database UMKM, audit profil Instagram peserta, kirim pengingat H-1, serta mengelola pipeline prospek klien.
                     </span>
                     {mentorEmail && (
                       <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-100/90 border border-rose-300 text-rose-900 font-semibold">
-                        Saat ini sesi Google terbaca sebagai <strong>{mentorEmail}</strong>, bukan <strong>feedkreatif@gmail.com</strong>. Klik tombol di kanan untuk ganti akun.
+                        Sesi Google <strong>{mentorEmail}</strong> belum terdaftar sebagai Pemilik Utama maupun Co-Host Mentor aktif. Ganti akun atau hubungi pemilik kelas.
                       </div>
                     )}
                   </div>
@@ -3817,7 +3823,7 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
                       {isLoggingInMentor
                         ? 'Membuka Login Google...'
                         : mentorEmail
-                        ? 'Ganti Akun ke feedkreatif@gmail.com'
+                        ? 'Ganti Akun Google Mentor'
                         : 'Verifikasi Akun Mentor (Google)'}
                     </span>
                   </button>
@@ -4397,11 +4403,11 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
                       Fitur Bedah Tugas (AI) Khusus Mentor Terverifikasi
                     </span>
                     <span className="block leading-relaxed">
-                      Login dengan akun Google mentor terverifikasi (feedkreatif@gmail.com) untuk mengunggah PDF atau foto lembar kerja peserta, membedah isi dengan rubrik kurikulum obeeAcademy, dan menyimpan hasilnya ke riwayat maupun Catatan CRM UMKM.
+                      Login dengan akun Google Pemilik Utama (feedkreatif@gmail.com) atau Co-Host Mentor terdaftar untuk mengunggah PDF atau foto lembar kerja peserta, membedah isi dengan rubrik kurikulum obeeAcademy, dan menyimpan hasilnya ke riwayat maupun Catatan CRM UMKM.
                     </span>
                     {mentorEmail && (
                       <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-100/90 border border-rose-300 text-rose-900 font-semibold">
-                        Saat ini sesi Google terbaca sebagai <strong>{mentorEmail}</strong>, bukan <strong>feedkreatif@gmail.com</strong>. Klik tombol di kanan untuk ganti akun.
+                        Sesi Google <strong>{mentorEmail}</strong> belum memiliki izin Mentor / Co-Host Mentor aktif. Hubungi Pemilik Utama atau ganti akun Google Anda.
                       </div>
                     )}
                   </div>
@@ -4428,7 +4434,7 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
                       {isLoggingInMentor
                         ? 'Membuka Login Google...'
                         : mentorEmail
-                        ? 'Ganti Akun ke feedkreatif@gmail.com'
+                        ? 'Ganti Akun Google Mentor'
                         : 'Verifikasi Akun Mentor (Google)'}
                     </span>
                   </button>
@@ -4482,6 +4488,8 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
 
               <WorksheetAnalyzerPanel
                 contacts={contacts}
+                activeEventCode={activeEventCode}
+                activeEventLabel={activeEventLabel}
                 onUpdateLeadCrm={onUpdateLeadCrm}
               />
             </div>

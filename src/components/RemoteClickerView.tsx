@@ -4,7 +4,7 @@ import { db, formatGoogleAuthError } from '../firebase';
 import {
   clearFailedPinAttempts,
   getPinCooldownRemainingMs,
-  isAuthorizedMentorUser,
+  isAuthorizedPresenterOrModeratorUser,
   PresenterPinConfig,
   recordFailedPinAttempt,
   setPresenterPin,
@@ -107,6 +107,7 @@ interface RemoteClickerViewProps {
     pagesJson: string;
   }) => void;
   mentorUser?: User | null;
+  cohostTier?: 'owner' | 'cohost_mentor' | 'moderator' | 'none';
   onLoginMentorGoogle?: () => Promise<void>;
   onLoginMentorRedirect?: () => Promise<void>;
 }
@@ -140,6 +141,7 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
   boardDeviceId = '',
   onPublishFlipchart,
   mentorUser = null,
+  cohostTier = 'none',
   onLoginMentorGoogle,
   onLoginMentorRedirect,
 }) => {
@@ -551,7 +553,7 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
 
   // PIN & MENTOR AUTH LOCK SCREEN
   if (!isUnlocked) {
-    const isMentorVerified = isAuthorizedMentorUser(mentorUser);
+    const isMentorVerified = isAuthorizedPresenterOrModeratorUser(mentorUser, cohostTier);
     return (
       <div className="max-w-md mx-auto px-4 py-8">
         <div className="bg-[#1F3A5F] text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 text-center border-2 border-[#F28C28]">

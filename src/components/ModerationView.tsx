@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { WorksheetQuestion } from '../data/seminarData';
-import { AnswerDoc, QnaDoc, SessionStateDoc } from '../types';
 import {
   Shield,
   Check,
@@ -20,13 +19,57 @@ import {
   Lock,
   Unlock,
   CheckCircle2,
+  FileText,
+  FolderPlus,
+  Users,
+  UserPlus,
+  Archive,
+  ShieldCheck,
+  Power,
 } from 'lucide-react';
+import {
+  AnswerDoc,
+  CohostMember,
+  CohostRole,
+  EventSessionArchive,
+  QnaDoc,
+  SessionStateDoc,
+} from '../types';
 
 interface ModerationViewProps {
   questions: WorksheetQuestion[];
   sessionState: SessionStateDoc;
   allAnswers: AnswerDoc[];
   allQna: QnaDoc[];
+  activeEventCode: string;
+  eventArchives: EventSessionArchive[];
+  getEventArchiveStats: (eventCode: string) => {
+    answersCount: number;
+    qnaCount: number;
+    pollsCount: number;
+  };
+  onStartNewEventSession: (payload: {
+    eventName: string;
+    clientName: string;
+    eventDate: string;
+    eventLocation?: string;
+    resetStage: boolean;
+  }) => Promise<void>;
+  onSwitchEventSession: (archive: EventSessionArchive) => Promise<void>;
+  onDownloadEventReportPdf: (targetArchive?: EventSessionArchive) => void;
+  onDownloadCsvForArchive?: (targetArchive: EventSessionArchive) => void;
+  isPrimaryOwner: boolean;
+  cohostTier: 'owner' | 'cohost_mentor' | 'moderator' | 'none';
+  mentorEmail: string | null;
+  cohostMembers: CohostMember[];
+  onAddCohost: (payload: {
+    email: string;
+    displayName: string;
+    role: CohostRole;
+  }) => Promise<void>;
+  onToggleCohostActive: (member: CohostMember, active: boolean) => Promise<void>;
+  onRemoveCohost: (memberId: string) => Promise<void>;
+  onLoginOwnerGoogle: () => Promise<void>;
   onToggleModerationGate: (enabled: boolean) => Promise<void>;
   onUpdateExternalEmbed: (platform: 'slido' | 'mentimeter' | 'custom', url: string) => Promise<void>;
   onToggleLockAnswers?: (locked: boolean, notice?: string) => Promise<void>;
@@ -50,6 +93,21 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
   sessionState,
   allAnswers,
   allQna,
+  activeEventCode,
+  eventArchives,
+  getEventArchiveStats,
+  onStartNewEventSession,
+  onSwitchEventSession,
+  onDownloadEventReportPdf,
+  onDownloadCsvForArchive,
+  isPrimaryOwner,
+  cohostTier,
+  mentorEmail,
+  cohostMembers,
+  onAddCohost,
+  onToggleCohostActive,
+  onRemoveCohost,
+  onLoginOwnerGoogle,
   onToggleModerationGate,
   onUpdateExternalEmbed,
   onApproveAnswer,
@@ -67,7 +125,7 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
   onOpenContentEditor,
   onToggleLockAnswers,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<'answers' | 'qna' | 'embed'>('answers');
+  const [activeCategory, setActiveCategory] = useState<'answers' | 'qna' | 'embed' | 'events_team'>('answers');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'hidden'>('all');
   const [questionFilter, setQuestionFilter] = useState<number | 'all'>('all');
 
@@ -82,6 +140,71 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
   const [embedSaved, setEmbedSaved] = useState(false);
 
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // Event & Batch Isolation Form State
+  const [newEventName, setNewEventName] = useState('');
+  const [newClientName, setNewClientName] = useState('');
+  const [newEventDate, setNewEventDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newEventLocation, setNewEventLocation] = useState('');
+  const [resetStageOnCreate, setResetStageOnCreate] = useState(true);
+  const [eventBusy, setEventBusy] = useState(false);
+  const [eventStatusMsg, setEventStatusMsg] = useState('');
+
+  // Co-Host Invite Form State
+  const [cohostEmailInput, setCohostEmailInput] = useState('');
+  const [cohostNameInput, setCohostNameInput] = useState('');
+  const [cohostRoleInput, setCohostRoleInput] = useState<CohostRole>('moderator');
+  const [cohostBusy, setCohostBusy] = useState(false);
+  const [cohostMsg, setCohostMsg] = useState('');
+  const [cohostErr, setCohostErr] = useState('');
+
+  const handleCreateEventSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEventName.trim() || !newClientName.trim()) {
+      setEventStatusMsg('Nama Acara dan Nama Instansi/Komunitas wajib diisi.');
+      return;
+    }
+    setEventBusy(true);
+    setEventStatusMsg('');
+    try {
+      await onStartNewEventSession({
+        eventName: newEventName.trim(),
+        clientName: newClientName.trim(),
+        eventDate: newEventDate || new Date().toISOString().slice(0, 10),
+        eventLocation: newEventLocation.trim(),
+        resetStage: resetStageOnCreate,
+      });
+      setNewEventName('');
+      setNewClientName('');
+      setNewEventLocation('');
+      setEventStatusMsg('Ruang acara baru aktif! Data acara sebelumnya tetap tersimpan aman di arsip.');
+    } catch (err) {
+      setEventStatusMsg(err instanceof Error ? err.message : 'Gagal membuat ruang acara baru.');
+    } finally {
+      setEventBusy(false);
+    }
+  };
+
+  const handleInviteCohostSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCohostBusy(true);
+    setCohostMsg('');
+    setCohostErr('');
+    try {
+      await onAddCohost({
+        email: cohostEmailInput.trim(),
+        displayName: cohostNameInput.trim(),
+        role: cohostRoleInput,
+      });
+      setCohostMsg(`Akses ${cohostEmailInput.trim().toLowerCase()} berhasil ditambahkan!`);
+      setCohostEmailInput('');
+      setCohostNameInput('');
+    } catch (err) {
+      setCohostErr(err instanceof Error ? err.message : 'Gagal menambahkan Co-Host.');
+    } finally {
+      setCohostBusy(false);
+    }
+  };
 
   const pendingAnswersCount = allAnswers.filter((a) => a.status === 'pending').length;
   const pendingQnaCount = allQna.filter((q) => q.status === 'pending').length;
@@ -153,6 +276,16 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
             >
               <Settings className="w-4 h-4 shrink-0" />
               <span>Ubah Materi / Pertanyaan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onDownloadEventReportPdf()}
+              className="px-3.5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shadow-xs"
+              title="Unduh Laporan Rekapitulasi Pelatihan lengkap (LPJ) format PDF untuk instansi/klien"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Unduh Laporan LPJ (PDF)</span>
             </button>
 
             <button
@@ -280,6 +413,18 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
           >
             <ExternalLink className="w-4 h-4 shrink-0" />
             <span>Integrasi Slido / Mentimeter</span>
+          </button>
+
+          <button
+            onClick={() => setActiveCategory('events_team')}
+            className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors ${
+              activeCategory === 'events_team'
+                ? 'bg-[#1F3A5F] text-white'
+                : 'text-[#1F3A5F]/75 hover:bg-[#1F3A5F]/5'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0 text-[#F28C28]" />
+            <span>Acara Klien & Tim Co-Host</span>
           </button>
         </div>
 
@@ -707,6 +852,364 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
               </p>
             )}
           </form>
+        </div>
+      )}
+      {/* TAB 4: PEMISAHAN ACARA KLIEN & ARSIP + TIM CO-HOST / MODERATOR */}
+      {activeCategory === 'events_team' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* LEFT: Pemisahan Sesi & Arsip Acara Klien */}
+          <div className="xl:col-span-7 space-y-5">
+            <div className="bg-white border border-[#1F3A5F]/15 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#F28C28]">
+                    <Archive className="w-4 h-4" />
+                    <span>Isolasi Ruang Acara & Arsip Klien</span>
+                  </div>
+                  <h2 className="font-display text-lg font-bold text-[#1F3A5F] mt-0.5">
+                    Ruang Sesi Aktif: {sessionState.eventClientName || sessionState.sessionName}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Kode Sesi: <span className="font-mono font-bold text-[#1F3A5F]">{activeEventCode}</span> &bull; Data jawaban, polling & Q&A antar-instansi dipisahkan otomatis.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDownloadEventReportPdf()}
+                  className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Ekspor LPJ Sesi Ini (PDF)</span>
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateEventSubmit} className="space-y-3 bg-[#FFF7EC]/70 border border-[#F28C28]/25 rounded-xl p-4">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#1F3A5F]">
+                  <FolderPlus className="w-4 h-4 text-[#F28C28]" />
+                  <span>Buka Ruang Acara Klien Baru (Arsipkan Acara Sebelumnya)</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Nama Instansi / Komunitas / Perusahaan *
+                    </label>
+                    <input
+                      type="text"
+                      value={newClientName}
+                      onChange={(e) => setNewClientName(e.target.value)}
+                      placeholder="Contoh: Dinas Koperasi Jabar / PT Maju Jaya"
+                      maxLength={100}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Nama Acara / Batch Pelatihan *
+                    </label>
+                    <input
+                      type="text"
+                      value={newEventName}
+                      onChange={(e) => setNewEventName(e.target.value)}
+                      placeholder="Contoh: Workshop Value Proposition Batch 2"
+                      maxLength={120}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Tanggal Pelaksanaan
+                    </label>
+                    <input
+                      type="date"
+                      value={newEventDate}
+                      onChange={(e) => setNewEventDate(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Kota / Lokasi (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={newEventLocation}
+                      onChange={(e) => setNewEventLocation(e.target.value)}
+                      placeholder="Contoh: Aula Gedung Sate / Zoom"
+                      maxLength={120}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={resetStageOnCreate}
+                    onChange={(e) => setResetStageOnCreate(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Mulai dari Slide #1 & Pertanyaan #1 saat membuka ruang baru</span>
+                </label>
+
+                {eventStatusMsg && (
+                  <p className="text-xs font-semibold text-[#1F3A5F] bg-white border border-slate-200 rounded-lg px-3 py-2">
+                    {eventStatusMsg}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={eventBusy}
+                  className="px-4 py-2.5 rounded-xl bg-[#1F3A5F] hover:bg-[#162944] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <FolderPlus className="w-3.5 h-3.5 text-[#F28C28]" />
+                  <span>{eventBusy ? 'Membuka Ruang...' : 'Buat & Aktifkan Ruang Acara Baru'}</span>
+                </button>
+              </form>
+
+              <div className="space-y-2.5 pt-2">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Daftar Ruang & Arsip Acara Klien ({eventArchives.length})
+                </div>
+                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                  {eventArchives.map((arch) => {
+                    const isCurrent = arch.eventCode === activeEventCode;
+                    const stats = getEventArchiveStats(arch.eventCode);
+                    return (
+                      <div
+                        key={arch.eventCode}
+                        className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          isCurrent
+                            ? 'bg-emerald-50/70 border-emerald-300'
+                            : 'bg-slate-50/70 border-slate-200'
+                        }`}
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-extrabold text-[#1F3A5F]">
+                              {arch.clientName}
+                            </span>
+                            {isCurrent && (
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                                Aktif Sekarang
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-semibold text-slate-800 truncate">
+                            {arch.eventName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 tabular-nums">
+                            {arch.eventDate}
+                            {arch.eventLocation ? ` • ${arch.eventLocation}` : ''} &bull;{' '}
+                            {stats.answersCount} Jawaban, {stats.qnaCount} Q&A, {stats.pollsCount} Polling
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              onClick={() => onSwitchEventSession(arch)}
+                              className="px-3 py-1.5 rounded-lg bg-[#1F3A5F] hover:bg-[#162944] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              Buka Ruang
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onDownloadEventReportPdf(arch)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#F28C28] hover:bg-[#d97719] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                            title="Unduh Laporan LPJ PDF khusus acara ini"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>LPJ PDF</span>
+                          </button>
+                          {onDownloadCsvForArchive && (
+                            <button
+                              type="button"
+                              onClick={() => onDownloadCsvForArchive(arch)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
+                            >
+                              CSV
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: Akses Co-Host & Moderator Tambahan */}
+          <div className="xl:col-span-5 space-y-5">
+            <div className="bg-white border border-[#1F3A5F]/15 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#2A9D8F]">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Akses Tim Co-Host & Moderator</span>
+                </div>
+                <h2 className="font-display text-lg font-bold text-[#1F3A5F] mt-0.5">
+                  Kelola Panitia & Asisten Mentor
+                </h2>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Undang email Google rekan tim atau panitia instansi agar bisa masuk ke Panel Moderasi & Remote tanpa harus meminjam akun utama atau PIN rahasia.
+                </p>
+              </div>
+
+              {!isPrimaryOwner ? (
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3 text-xs text-amber-950">
+                  <div className="font-bold">
+                    {mentorEmail
+                      ? `Akun saat ini: ${mentorEmail} (${
+                          cohostTier === 'cohost_mentor'
+                            ? 'Co-Host Mentor'
+                            : cohostTier === 'moderator'
+                            ? 'Moderator'
+                            : 'Belum Login Owner'
+                        })`
+                      : 'Login dengan Akun Pemilik Utama untuk mengatur daftar Co-Host'}
+                  </div>
+                  <p className="leading-relaxed">
+                    Demi keamanan akses database klien, penambahan dan pencabutan email Co-Host hanya dapat dilakukan oleh akun Pemilik Utama (<strong>feedkreatif@gmail.com</strong>).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onLoginOwnerGoogle}
+                    className="px-3.5 py-2 rounded-xl bg-[#1F3A5F] hover:bg-[#162944] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Verifikasi Akun Google Owner
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <form onSubmit={handleInviteCohostSubmit} className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#1F3A5F]">
+                      <UserPlus className="w-4 h-4 text-[#2A9D8F]" />
+                      <span>Tambah Email Google Tim / Panitia</span>
+                    </div>
+                    <div className="space-y-2.5">
+                      <input
+                        type="email"
+                        value={cohostEmailInput}
+                        onChange={(e) => setCohostEmailInput(e.target.value)}
+                        placeholder="Email Google (contoh: panitia.acara@gmail.com)"
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                      />
+                      <input
+                        type="text"
+                        value={cohostNameInput}
+                        onChange={(e) => setCohostNameInput(e.target.value)}
+                        placeholder="Nama Lengkap / Jabatan (contoh: Rani - EO Instansi)"
+                        maxLength={80}
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                      />
+                      <select
+                        value={cohostRoleInput}
+                        onChange={(e) => setCohostRoleInput(e.target.value as CohostRole)}
+                        className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-xl text-[#1F3A5F]"
+                      >
+                        <option value="moderator">
+                          Moderator Panggung & Q&A (Tanpa akses database WhatsApp & Bedah AI)
+                        </option>
+                        <option value="cohost_mentor">
+                          Co-Host Mentor Penuh (Termasuk CRM Database & Bedah Tugas AI)
+                        </option>
+                      </select>
+                    </div>
+
+                    {cohostErr && (
+                      <div className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                        {cohostErr}
+                      </div>
+                    )}
+                    {cohostMsg && (
+                      <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                        {cohostMsg}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={cohostBusy}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#2A9D8F] hover:bg-[#218276] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>{cohostBusy ? 'Menyimpan...' : 'Berikan Akses Tim'}</span>
+                    </button>
+                  </form>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                      Tim Terdaftar ({cohostMembers.length})
+                    </div>
+                    {cohostMembers.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                        Belum ada Co-Host tambahan. Saat ini hanya akun Pemilik Utama yang aktif.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {cohostMembers.map((member) => (
+                          <div
+                            key={member.id}
+                            className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 ${
+                              member.active
+                                ? 'bg-white border-slate-200'
+                                : 'bg-slate-100/80 border-slate-200 opacity-75'
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-extrabold text-[#1F3A5F] truncate">
+                                  {member.displayName}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                    member.role === 'cohost_mentor'
+                                      ? 'bg-purple-100 text-purple-800'
+                                      : 'bg-teal-100 text-teal-800'
+                                  }`}
+                                >
+                                  {member.role === 'cohost_mentor' ? 'Co-Host Mentor' : 'Moderator'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-600 truncate">
+                                {member.email}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onToggleCohostActive(member, !member.active)}
+                                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                                  member.active
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                                }`}
+                                title={member.active ? 'Nonaktifkan sementara' : 'Aktifkan kembali'}
+                              >
+                                <Power className="w-3 h-3" />
+                                <span>{member.active ? 'Aktif' : 'Nonaktif'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveCohost(member.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                title="Hapus akses tim"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

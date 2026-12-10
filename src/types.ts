@@ -22,6 +22,8 @@ export interface SessionStateDoc {
   externalEmbedUrl: string;
   externalPlatform: 'slido' | 'mentimeter' | 'custom';
   sessionName: string;
+  eventCode?: string;
+  eventClientName?: string;
   updatedAt: number;
 }
 
@@ -74,6 +76,7 @@ export interface AnswerDoc {
   spotlightSize?: 'besar' | 'kecil';
   likes: number;
   mentorNote: string;
+  eventCode?: string;
   ts: number;
 }
 
@@ -87,6 +90,7 @@ export interface QnaDoc {
   status: 'pending' | 'approved' | 'hidden' | 'answered';
   star: boolean;
   participantId: string;
+  eventCode?: string;
   ts: number;
 }
 
@@ -97,6 +101,7 @@ export interface PollVoteDoc {
   customWord: string;
   businessName: string;
   participantId: string;
+  eventCode?: string;
   ts: number;
 }
 
@@ -287,8 +292,35 @@ export interface WorksheetAnalysisRecord {
   customInstruction?: string;
   linkedContactId?: string;
   linkedContactLabel?: string;
+  eventCode?: string;
+  eventLabel?: string;
   files: WorksheetUploadedFileMeta[];
   analysis: WorksheetAnalysisOutput;
   createdAt: number;
+}
+
+export interface EventSessionArchive {
+  eventCode: string;
+  eventName: string;
+  clientName: string;
+  eventDate: string;
+  eventLocation?: string;
+  materialId?: string;
+  seminarTitle?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type CohostRole = 'moderator' | 'cohost_mentor';
+
+export interface CohostMember {
+  id: string;
+  email: string;
+  displayName: string;
+  role: CohostRole;
+  active: boolean;
+  addedBy: string;
+  createdAt: number;
+  updatedAt: number;
 }
 

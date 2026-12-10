@@ -21,12 +21,22 @@ const COOLDOWN_MS = 30_000;
 
 export const AUTHORIZED_MENTOR_EMAIL = 'feedkreatif@gmail.com';
 
-export function isAuthorizedMentorUser(user: User | null | undefined): boolean {
-  return Boolean(
-    user?.email &&
-      user.email.toLowerCase() === AUTHORIZED_MENTOR_EMAIL &&
-      user.emailVerified
-  );
+export function isAuthorizedMentorUser(
+  user: User | null | undefined,
+  cohostTier?: 'owner' | 'cohost_mentor' | 'moderator' | 'none'
+): boolean {
+  if (!user?.email || !user.emailVerified) return false;
+  if (user.email.trim().toLowerCase() === AUTHORIZED_MENTOR_EMAIL) return true;
+  return cohostTier === 'owner' || cohostTier === 'cohost_mentor';
+}
+
+export function isAuthorizedPresenterOrModeratorUser(
+  user: User | null | undefined,
+  cohostTier?: 'owner' | 'cohost_mentor' | 'moderator' | 'none'
+): boolean {
+  if (!user?.email || !user.emailVerified) return false;
+  if (user.email.trim().toLowerCase() === AUTHORIZED_MENTOR_EMAIL) return true;
+  return cohostTier === 'owner' || cohostTier === 'cohost_mentor' || cohostTier === 'moderator';
 }
 
 function toHex(buffer: ArrayBuffer): string {

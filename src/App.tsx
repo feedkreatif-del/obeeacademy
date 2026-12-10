@@ -57,7 +57,29 @@ import {
   UnlockContactDoc,
   UnlockLeadStage,
   UnlockPaymentStatus,
+  EventSessionArchive,
+  CohostMember,
+  CohostRole,
+  WorksheetAnalysisRecord,
 } from './types';
+import {
+  DEFAULT_EVENT_CODE,
+  ensureActiveEventInArchives,
+  generateEventCode,
+  sanitizeEventCode,
+  saveEventArchives,
+  subscribeEventArchives,
+} from './utils/eventSessions';
+import {
+  UserAccessProfile,
+  addOrUpdateCohostMember,
+  removeCohostMember,
+  subscribeAllCohosts,
+  subscribeMyCohostAccess,
+  toggleCohostActive,
+} from './utils/cohostManager';
+import { exportEventRecapPdf } from './utils/eventReportPdf';
+import { subscribeWorksheetAnalyses } from './utils/worksheetAnalysis';
 import {
   DEFAULT_GOPAY_MERCHANT_NAME,
   DEFAULT_GOPAY_MERCHANT_NMID,
@@ -120,6 +142,8 @@ const DEFAULT_SESSION_STATE: SessionStateDoc = {
   externalEmbedUrl: '',
   externalPlatform: 'slido',
   sessionName: 'Kelas Interaktif obeeAcademy | Obeecreatives',
+  eventCode: DEFAULT_EVENT_CODE,
+  eventClientName: 'obeeAcademy',
   updatedAt: Date.now(),
 };
 
@@ -352,6 +376,15 @@ export default function App() {
   const [pollVotes, setPollVotes] = useState<PollVoteDoc[]>([]);
   const [flipchartRemote, setFlipchartRemote] = useState<FlipchartBoardDoc | null>(null);
   const [mentorUser, setMentorUser] = useState<User | null>(() => auth.currentUser);
+  const [userAccessProfile, setUserAccessProfile] = useState<UserAccessProfile>({
+    tier: 'none',
+    email: auth.currentUser?.email || null,
+    displayName: auth.currentUser?.displayName || null,
+    cohostRecord: null,
+  });
+  const [cohostMembers, setCohostMembers] = useState<CohostMember[]>([]);
+  const [eventArchives, setEventArchives] = useState<EventSessionArchive[]>([]);
+  const [worksheetAnalyses, setWorksheetAnalyses] = useState<WorksheetAnalysisRecord[]>([]);
   const [unlockCampaign, setUnlockCampaign] = useState<UnlockCampaignDoc>(DEFAULT_UNLOCK_CAMPAIGN);
   const [unlockVotes, setUnlockVotes] = useState<UnlockVoteDoc[]>([]);
   const [unlockContacts, setUnlockContacts] = useState<UnlockContactDoc[]>([]);
@@ -417,7 +450,8 @@ export default function App() {
 
   const replaceSimulationSeeds = async (
     materialId?: string,
-    seminarTitle?: string
+    seminarTitle?: string,
+    targetEventCode: string = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE)
   ) => {
     if (seedSyncLockRef.current) return;
     seedSyncLockRef.current = true;
@@ -429,14 +463,18 @@ export default function App() {
 
       const deletePromises: Promise<void>[] = [];
       ansSnap.forEach((d) => {
-        const pid = (d.data() as { participantId?: string })?.participantId || '';
-        if (pid.startsWith('seed_')) {
+        const docData = d.data() as { participantId?: string; eventCode?: string };
+        const pid = docData?.participantId || '';
+        const docEventCode = sanitizeEventCode(docData?.eventCode || DEFAULT_EVENT_CODE);
+        if (pid.startsWith('seed_') && docEventCode === targetEventCode) {
           deletePromises.push(deleteDoc(doc(db, 'answers', d.id)));
         }
       });
       qnaSnap.forEach((d) => {
-        const pid = (d.data() as { participantId?: string })?.participantId || '';
-        if (pid.startsWith('seed_qna_')) {
+        const docData = d.data() as { participantId?: string; eventCode?: string };
+        const pid = docData?.participantId || '';
+        const docEventCode = sanitizeEventCode(docData?.eventCode || DEFAULT_EVENT_CODE);
+        if (pid.startsWith('seed_qna_') && docEventCode === targetEventCode) {
           deletePromises.push(deleteDoc(doc(db, 'qna', d.id)));
         }
       });
@@ -449,12 +487,14 @@ export default function App() {
         ...nextSeedAnswers.map((item, idx) =>
           addDoc(collection(db, 'answers'), {
             ...item,
+            eventCode: targetEventCode,
             ts: baseTs - (nextSeedAnswers.length - idx) * 60000,
           })
         ),
         ...nextSeedQna.map((qItem, idx) =>
           addDoc(collection(db, 'qna'), {
             ...qItem,
+            eventCode: targetEventCode,
             ts: baseTs - (nextSeedQna.length - idx) * 60000,
           })
         ),
@@ -486,9 +526,34 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  const isVerifiedMentorAdmin = Boolean(
-    mentorUser?.email?.toLowerCase() === 'feedkreatif@gmail.com' && mentorUser?.emailVerified
-  );
+  // Resolve active RBAC tier (owner | cohost_mentor | moderator | none) from Firestore cohosts/
+  useEffect(() => {
+    const unsub = subscribeMyCohostAccess(db, mentorUser, setUserAccessProfile);
+    return () => unsub();
+  }, [mentorUser]);
+
+  const isPrimaryOwner = userAccessProfile.tier === 'owner';
+  const isVerifiedMentorAdmin =
+    userAccessProfile.tier === 'owner' || userAccessProfile.tier === 'cohost_mentor';
+
+  // Primary owner subscribes to full cohost roster
+  useEffect(() => {
+    const unsub = subscribeAllCohosts(db, isPrimaryOwner, setCohostMembers);
+    return () => unsub();
+  }, [isPrimaryOwner]);
+
+  // Subscribe to Event Archives (multi-client batch isolation)
+  useEffect(() => {
+    const unsub = subscribeEventArchives(db, setEventArchives);
+    return () => unsub();
+  }, []);
+
+  // Subscribe to Bedah Tugas AI history for LPJ PDF summary & mentor views
+  useEffect(() => {
+    if (!isHostRole && !isVerifiedMentorAdmin) return;
+    const unsub = subscribeWorksheetAnalyses(setWorksheetAnalyses);
+    return () => unsub();
+  }, [isHostRole, isVerifiedMentorAdmin]);
 
   // Sync saved materials library from Firestore on startup
   useEffect(() => {
@@ -728,6 +793,8 @@ export default function App() {
         externalEmbedUrl: data.externalEmbedUrl || '',
         externalPlatform: data.externalPlatform || 'slido',
         sessionName: data.sessionName || DEFAULT_SESSION_STATE.sessionName,
+        eventCode: sanitizeEventCode(data.eventCode || DEFAULT_EVENT_CODE),
+        eventClientName: data.eventClientName || DEFAULT_SESSION_STATE.eventClientName,
         updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
       };
       sessionStateRef.current = nextState;
@@ -1083,6 +1150,14 @@ export default function App() {
     }
 
     const checkAndSeed = async () => {
+      const currentEventCode = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE);
+      const scopedAnswers = answers.filter(
+        (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === currentEventCode
+      );
+      const scopedQna = qnaList.filter(
+        (q) => sanitizeEventCode(q.eventCode || DEFAULT_EVENT_CODE) === currentEventCode
+      );
+
       if (!hasSeededInitial) {
         setHasSeededInitial(true);
         try {
@@ -1104,11 +1179,17 @@ export default function App() {
           }
 
           const seededFlag = window.localStorage.getItem('partnerup_initial_seeded_v1');
-          if (!seededFlag && answers.length === 0 && qnaList.length === 0) {
+          if (
+            !seededFlag &&
+            currentEventCode === DEFAULT_EVENT_CODE &&
+            scopedAnswers.length === 0 &&
+            scopedQna.length === 0
+          ) {
             window.localStorage.setItem('partnerup_initial_seeded_v1', 'true');
             await replaceSimulationSeeds(
               customContent.materialId,
-              customContent.seminarTitle
+              customContent.seminarTitle,
+              currentEventCode
             );
             return;
           }
@@ -1117,9 +1198,9 @@ export default function App() {
         }
       }
 
-      // Auto-clean duplicated or mismatched simulation seeds (never touches real attendee answers)
-      if (!sesiSeedHealDoneRef.current && answers.length > 0) {
-        const seedAnswers = answers.filter((a) => a.participantId?.startsWith('seed_'));
+      // Auto-clean duplicated or mismatched simulation seeds inside the active event only
+      if (!sesiSeedHealDoneRef.current && scopedAnswers.length > 0) {
+        const seedAnswers = scopedAnswers.filter((a) => a.participantId?.startsWith('seed_'));
         if (seedAnswers.length > 0) {
           const seenKeys = new Set<string>();
           let hasDuplicates = false;
@@ -1179,7 +1260,8 @@ export default function App() {
             sesiSeedHealDoneRef.current = true;
             await replaceSimulationSeeds(
               customContent.materialId,
-              customContent.seminarTitle
+              customContent.seminarTitle,
+              currentEventCode
             );
           } else {
             sesiSeedHealDoneRef.current = true;
@@ -1195,11 +1277,12 @@ export default function App() {
     hasRemoteContent,
     hasRemoteCollectionsLoaded,
     answers,
-    qnaList.length,
+    qnaList,
     hasSeededInitial,
     customContent.materialId,
     customContent.seminarTitle,
     customContent.polls,
+    sessionState.eventCode,
   ]);
 
   const updateSessionState = async (partial: Partial<SessionStateDoc>) => {
@@ -1287,11 +1370,15 @@ export default function App() {
         activePollId: firstPollId,
         sessionName: material.seminarTitle.slice(0, 120),
       });
-      // Sinkronkan contoh simulasi demo agar sesuai dengan materi yang baru dipilih (tanpa menghapus jawaban peserta asli)
-      const hasSeedAnswers = answers.some((a) => a.participantId?.startsWith('seed_'));
-      if (hasSeedAnswers || answers.length === 0) {
+      // Sinkronkan contoh simulasi demo agar sesuai dengan materi yang baru dipilih (khusus di ruang acara aktif)
+      const currentCode = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE);
+      const scopedAns = answers.filter(
+        (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === currentCode
+      );
+      const hasSeedAnswers = scopedAns.some((a) => a.participantId?.startsWith('seed_'));
+      if (hasSeedAnswers || scopedAns.length === 0) {
         sesiSeedHealDoneRef.current = true;
-        await replaceSimulationSeeds(material.id, material.seminarTitle);
+        await replaceSimulationSeeds(material.id, material.seminarTitle, currentCode);
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'custom_content/active');
@@ -1319,6 +1406,103 @@ export default function App() {
     await handleSaveCustomContent(resetDoc);
   };
 
+  // Active Event Code & Archive Helpers
+  const activeEventCode = sanitizeEventCode(sessionState.eventCode || DEFAULT_EVENT_CODE);
+  const normalizedArchives = ensureActiveEventInArchives(eventArchives, sessionState, customContent);
+  const activeArchive = normalizedArchives.find((a) => a.eventCode === activeEventCode);
+  const activeEventLabel = activeArchive
+    ? `${activeArchive.clientName} · ${activeArchive.eventName}`
+    : sessionState.eventClientName || customContent.organizerName;
+
+  const getEventArchiveStats = (targetCode: string) => {
+    const safeCode = sanitizeEventCode(targetCode || DEFAULT_EVENT_CODE);
+    return {
+      answersCount: answers.filter(
+        (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === safeCode
+      ).length,
+      qnaCount: qnaList.filter(
+        (q) => sanitizeEventCode(q.eventCode || DEFAULT_EVENT_CODE) === safeCode
+      ).length,
+      pollsCount: pollVotes.filter(
+        (v) => sanitizeEventCode(v.eventCode || DEFAULT_EVENT_CODE) === safeCode
+      ).length,
+    };
+  };
+
+  const handleStartNewEventSession = async (payload: {
+    eventName: string;
+    clientName: string;
+    eventDate: string;
+    eventLocation?: string;
+    resetStage: boolean;
+  }) => {
+    const newCode = generateEventCode(payload.clientName, payload.eventName);
+    const now = Date.now();
+    const currentSnapshotList = ensureActiveEventInArchives(
+      eventArchives,
+      sessionStateRef.current,
+      customContent
+    );
+    const newArchive: EventSessionArchive = {
+      eventCode: newCode,
+      eventName: payload.eventName.trim().slice(0, 120),
+      clientName: payload.clientName.trim().slice(0, 100),
+      eventDate: payload.eventDate || new Date().toISOString().slice(0, 10),
+      eventLocation: payload.eventLocation?.trim().slice(0, 120) || undefined,
+      materialId: customContent.materialId,
+      seminarTitle: customContent.seminarTitle,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const nextArchives = await saveEventArchives(db, [newArchive, ...currentSnapshotList]);
+    setEventArchives(nextArchives);
+
+    sesiSeedHealDoneRef.current = true;
+    await updateSessionState({
+      eventCode: newCode,
+      eventClientName: newArchive.clientName,
+      sessionName: newArchive.eventName,
+      ...(payload.resetStage
+        ? {
+            activeQuestion: 0,
+            activeSlide: 0,
+            activeSlideStep: 0,
+            activeSlideDrawer: 'none',
+            activeMode: 'worksheet',
+            answersLocked: false,
+          }
+        : {}),
+    });
+  };
+
+  const handleSwitchEventSession = async (archive: EventSessionArchive) => {
+    const targetCode = sanitizeEventCode(archive.eventCode);
+    const currentSnapshotList = ensureActiveEventInArchives(
+      eventArchives,
+      sessionStateRef.current,
+      customContent
+    );
+    const updatedList = currentSnapshotList.map((item) =>
+      item.eventCode === targetCode
+        ? { ...item, updatedAt: Date.now() }
+        : item
+    );
+    const saved = await saveEventArchives(db, updatedList);
+    setEventArchives(saved);
+
+    sesiSeedHealDoneRef.current = true;
+    await updateSessionState({
+      eventCode: targetCode,
+      eventClientName: archive.clientName.slice(0, 100),
+      sessionName: archive.eventName.slice(0, 120),
+      activeQuestion: 0,
+      activeSlide: 0,
+      activeSlideStep: 0,
+      activeSlideDrawer: 'none',
+    });
+  };
+
   // Worksheet Answer Handlers
   const handleSubmitAnswer = async (
     qIndex: number,
@@ -1326,6 +1510,7 @@ export default function App() {
     subText: string,
     businessName: string
   ) => {
+    const currentCode = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE);
     const payload: Omit<AnswerDoc, 'id'> = {
       q: qIndex,
       text: text.slice(0, 250),
@@ -1336,6 +1521,7 @@ export default function App() {
       star: false,
       likes: 0,
       mentorNote: '',
+      eventCode: currentCode,
       ts: Date.now(),
     };
     try {
@@ -1419,6 +1605,7 @@ export default function App() {
     isAnonymous: boolean,
     topicTag: string
   ) => {
+    const currentCode = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE);
     const payload: Omit<QnaDoc, 'id'> = {
       text: text.slice(0, 250),
       authorName: authorName.slice(0, 60),
@@ -1428,6 +1615,7 @@ export default function App() {
       status: sessionState.moderationEnabled ? 'pending' : 'approved',
       star: false,
       participantId,
+      eventCode: currentCode,
       ts: Date.now(),
     };
     try {
@@ -1496,8 +1684,13 @@ export default function App() {
     customWord: string,
     businessName: string
   ) => {
+    const currentCode = sanitizeEventCode(sessionStateRef.current.eventCode || DEFAULT_EVENT_CODE);
     const existing = pollVotes.find(
-      (v) => v.pollId === pollId && v.participantId === participantId && !customWord
+      (v) =>
+        sanitizeEventCode(v.eventCode || DEFAULT_EVENT_CODE) === currentCode &&
+        v.pollId === pollId &&
+        v.participantId === participantId &&
+        !customWord
     );
     try {
       if (existing) {
@@ -1514,6 +1707,7 @@ export default function App() {
           customWord: customWord.slice(0, 40),
           businessName: businessName.slice(0, 60),
           participantId,
+          eventCode: currentCode,
           ts: Date.now(),
         });
       }
@@ -1522,11 +1716,18 @@ export default function App() {
     }
   };
 
-  // Export CSV using dynamic custom questions
-  const handleDownloadCsv = () => {
+  // Export CSV scoped to active event or specific archived event
+  const handleDownloadCsv = (targetArchive?: EventSessionArchive) => {
     try {
+      const targetCode = sanitizeEventCode(
+        targetArchive?.eventCode || activeEventCode || DEFAULT_EVENT_CODE
+      );
       const visibleAnswers = answers
-        .filter((a) => a.status !== 'hidden')
+        .filter(
+          (a) =>
+            sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === targetCode &&
+            a.status !== 'hidden'
+        )
         .sort((a, b) => a.q - b.q || a.ts - b.ts);
 
       const header = ['Pertanyaan', 'Jawaban', 'Keterangan Tambahan', 'Nama usaha', 'Status', 'Waktu'];
@@ -1549,9 +1750,12 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
+      const slug = (targetArchive?.clientName || sessionState.eventClientName || 'Seminar')
+        .replace(/[^a-zA-Z0-9]+/g, '_')
+        .slice(0, 30);
       link.setAttribute(
         'download',
-        `Rekap_Jawaban_Seminar_${new Date().toISOString().slice(0, 10)}.csv`
+        `Rekap_Jawaban_${slug}_${new Date().toISOString().slice(0, 10)}.csv`
       );
       document.body.appendChild(link);
       link.click();
@@ -1562,21 +1766,102 @@ export default function App() {
     }
   };
 
+  const handleDownloadEventReportPdf = (targetArchive?: EventSessionArchive) => {
+    const targetCode = sanitizeEventCode(
+      targetArchive?.eventCode || activeEventCode || DEFAULT_EVENT_CODE
+    );
+    const matchedArchive =
+      targetArchive || normalizedArchives.find((a) => a.eventCode === targetCode);
+
+    const targetAnswers = answers.filter(
+      (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === targetCode
+    );
+    const targetQna = qnaList.filter(
+      (q) => sanitizeEventCode(q.eventCode || DEFAULT_EVENT_CODE) === targetCode
+    );
+    const targetPolls = pollVotes.filter(
+      (v) => sanitizeEventCode(v.eventCode || DEFAULT_EVENT_CODE) === targetCode
+    );
+    const targetAnalyses = worksheetAnalyses.filter(
+      (r) => sanitizeEventCode(r.eventCode || DEFAULT_EVENT_CODE) === targetCode
+    );
+
+    exportEventRecapPdf({
+      eventArchive: matchedArchive,
+      eventCode: targetCode,
+      eventName:
+        matchedArchive?.eventName ||
+        sessionState.sessionName ||
+        customContent.seminarTitle,
+      clientName:
+        matchedArchive?.clientName ||
+        sessionState.eventClientName ||
+        customContent.organizerName,
+      organizerName: customContent.organizerName || 'obeeAcademy | Obeecreatives',
+      eventDate: matchedArchive?.eventDate,
+      eventLocation: matchedArchive?.eventLocation,
+      questions: customContent.questions,
+      polls: customContent.polls,
+      answers: targetAnswers,
+      qnaList: targetQna,
+      pollVotes: targetPolls,
+      worksheetAnalyses: targetAnalyses,
+    });
+  };
+
+  const handleAddCohost = async (payload: {
+    email: string;
+    displayName: string;
+    role: CohostRole;
+  }) => {
+    const existing = cohostMembers.find(
+      (m) => m.email.toLowerCase() === payload.email.trim().toLowerCase()
+    );
+    await addOrUpdateCohostMember(db, {
+      email: payload.email,
+      displayName: payload.displayName,
+      role: payload.role,
+      addedBy: mentorUser?.email || 'feedkreatif@gmail.com',
+      existingCreatedAt: existing?.createdAt,
+    });
+  };
+
+  const handleToggleCohostActive = async (member: CohostMember, active: boolean) => {
+    await toggleCohostActive(db, member, active);
+  };
+
+  const handleRemoveCohost = async (memberId: string) => {
+    await removeCohostMember(db, memberId);
+  };
+
   const handleClearAllDemoData = async () => {
-    for (const a of answers) {
+    const scopedAns = answers.filter(
+      (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+    );
+    const scopedQna = qnaList.filter(
+      (q) => sanitizeEventCode(q.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+    );
+    const scopedVotes = pollVotes.filter(
+      (v) => sanitizeEventCode(v.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+    );
+    for (const a of scopedAns) {
       await deleteDoc(doc(db, 'answers', a.id));
     }
-    for (const q of qnaList) {
+    for (const q of scopedQna) {
       await deleteDoc(doc(db, 'qna', q.id));
     }
-    for (const v of pollVotes) {
+    for (const v of scopedVotes) {
       await deleteDoc(doc(db, 'poll_votes', v.id));
     }
   };
 
   const handleSeedSampleData = async () => {
     sesiSeedHealDoneRef.current = true;
-    await replaceSimulationSeeds(customContent.materialId, customContent.seminarTitle);
+    await replaceSimulationSeeds(
+      customContent.materialId,
+      customContent.seminarTitle,
+      activeEventCode
+    );
   };
 
   // Bursa Kelas & Voting Kuota Handlers
@@ -1883,12 +2168,22 @@ export default function App() {
     }
   };
 
-  const approvedAnswers = answers.filter((a) => a.status === 'approved');
-  const approvedQna = qnaList.filter((q) => q.status === 'approved');
-  const myAnswers = answers.filter((a) => a.participantId === participantId);
+  const eventAnswers = answers.filter(
+    (a) => sanitizeEventCode(a.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+  );
+  const eventQnaList = qnaList.filter(
+    (q) => sanitizeEventCode(q.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+  );
+  const eventPollVotes = pollVotes.filter(
+    (v) => sanitizeEventCode(v.eventCode || DEFAULT_EVENT_CODE) === activeEventCode
+  );
+
+  const approvedAnswers = eventAnswers.filter((a) => a.status === 'approved');
+  const approvedQna = eventQnaList.filter((q) => q.status === 'approved');
+  const myAnswers = eventAnswers.filter((a) => a.participantId === participantId);
   const pendingCount =
-    answers.filter((a) => a.status === 'pending').length +
-    qnaList.filter((q) => q.status === 'pending').length;
+    eventAnswers.filter((a) => a.status === 'pending').length +
+    eventQnaList.filter((q) => q.status === 'pending').length;
 
   if (viewRole === 'extend') {
     return (
@@ -1896,7 +2191,7 @@ export default function App() {
         slides={customContent.slides}
         questions={customContent.questions}
         polls={customContent.polls}
-        pollVotes={pollVotes}
+        pollVotes={eventPollVotes}
         seminarTitle={customContent.seminarTitle}
         organizerName={customContent.organizerName}
         brandTheme={customContent.brandTheme}
@@ -1932,7 +2227,7 @@ export default function App() {
         onToggleStarQna={handleToggleStarQna}
         onExitExtendWindow={() => setViewRole('slides')}
         approvedAnswers={approvedAnswers}
-        allAnswers={answers}
+        allAnswers={eventAnswers}
         approvedQna={approvedQna}
         activeMode={sessionState.activeMode}
         flipchartRemote={flipchartRemote}
@@ -2128,7 +2423,7 @@ export default function App() {
             </button>
 
             <button
-              onClick={handleDownloadCsv}
+              onClick={() => handleDownloadCsv()}
               className="px-2 sm:px-3 py-1.5 text-xs font-bold text-white bg-[#F28C28] rounded-lg hover:bg-[#d97719] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -2167,7 +2462,7 @@ export default function App() {
             sessionState={sessionState}
             approvedAnswers={approvedAnswers}
             approvedQna={approvedQna}
-            pollVotes={pollVotes}
+            pollVotes={eventPollVotes}
             joinUrl={joinUrl}
             onChangeQuestion={(newQ) =>
               updateSessionState({ activeQuestion: newQ, activeMode: 'worksheet' })
@@ -2182,7 +2477,7 @@ export default function App() {
             onHideAnswer={handleHideAnswer}
             onToggleStarQna={handleToggleStarQna}
             onHideQna={handleHideQna}
-            onDownloadCsv={handleDownloadCsv}
+            onDownloadCsv={() => handleDownloadCsv()}
             onSwitchToParticipantPreview={() => setViewRole('participant')}
             onToggleLockAnswers={(locked, notice) =>
               updateSessionState({
@@ -2203,7 +2498,7 @@ export default function App() {
             slides={customContent.slides}
             questions={customContent.questions}
             polls={customContent.polls}
-            pollVotes={pollVotes}
+            pollVotes={eventPollVotes}
             seminarTitle={customContent.seminarTitle}
             organizerName={customContent.organizerName}
             brandTheme={customContent.brandTheme}
@@ -2248,7 +2543,7 @@ export default function App() {
             onApproveAnswer={handleApproveAnswer}
             onToggleStarQna={handleToggleStarQna}
             approvedAnswers={approvedAnswers}
-            allAnswers={answers}
+            allAnswers={eventAnswers}
             approvedQna={approvedQna}
             activeMode={sessionState.activeMode}
             flipchartRemote={flipchartRemote}
@@ -2301,7 +2596,7 @@ export default function App() {
                 participantId={participantId}
                 myAnswers={myAnswers}
                 approvedQna={approvedQna}
-                pollVotes={pollVotes}
+                pollVotes={eventPollVotes}
                 onSubmitAnswer={handleSubmitAnswer}
                 onSubmitQna={handleSubmitQna}
                 onUpvoteQna={handleUpvoteQna}
@@ -2315,8 +2610,25 @@ export default function App() {
           <ModerationView
             questions={customContent.questions}
             sessionState={sessionState}
-            allAnswers={answers}
-            allQna={qnaList}
+            allAnswers={eventAnswers}
+            allQna={eventQnaList}
+            activeEventCode={activeEventCode}
+            eventArchives={normalizedArchives}
+            getEventArchiveStats={getEventArchiveStats}
+            onStartNewEventSession={handleStartNewEventSession}
+            onSwitchEventSession={handleSwitchEventSession}
+            onDownloadEventReportPdf={handleDownloadEventReportPdf}
+            onDownloadCsvForArchive={(archive) => handleDownloadCsv(archive)}
+            isPrimaryOwner={isPrimaryOwner}
+            cohostTier={userAccessProfile.tier}
+            mentorEmail={mentorUser?.email || null}
+            cohostMembers={cohostMembers}
+            onAddCohost={handleAddCohost}
+            onToggleCohostActive={handleToggleCohostActive}
+            onRemoveCohost={handleRemoveCohost}
+            onLoginOwnerGoogle={async () => {
+              await loginWithGoogle({ forceAccountSwitch: true });
+            }}
             onToggleModerationGate={(enabled) =>
               updateSessionState({ moderationEnabled: enabled })
             }
@@ -2338,7 +2650,7 @@ export default function App() {
             onDeleteQna={handleDeleteQna}
             onClearAllDemoData={handleClearAllDemoData}
             onSeedSampleData={handleSeedSampleData}
-            onDownloadCsv={handleDownloadCsv}
+            onDownloadCsv={() => handleDownloadCsv()}
             onOpenContentEditor={() => setViewRole('editor')}
             onToggleLockAnswers={async (locked, notice) =>
               updateSessionState({
@@ -2369,7 +2681,7 @@ export default function App() {
             slides={customContent.slides}
             questions={customContent.questions}
             polls={customContent.polls}
-            pollVotes={pollVotes}
+            pollVotes={eventPollVotes}
             seminarTitle={customContent.seminarTitle}
             activeSlideIndex={sessionState.activeSlide}
             activeSlideStep={sessionState.activeSlideStep ?? 0}
@@ -2389,7 +2701,7 @@ export default function App() {
             activePollId={sessionState.activePollId}
             activeMode={sessionState.activeMode}
             approvedAnswers={approvedAnswers}
-            allAnswers={answers}
+            allAnswers={eventAnswers}
             approvedQna={approvedQna}
             onUpdateSlideState={(partial) => updateSessionState(partial)}
             onSyncQuestionOnly={(qIdx) => {
@@ -2406,6 +2718,7 @@ export default function App() {
             boardDeviceId={boardDeviceId}
             onPublishFlipchart={handlePublishFlipchart}
             mentorUser={mentorUser}
+            cohostTier={userAccessProfile.tier}
             onLoginMentorGoogle={async () => {
               await loginWithGoogle({ forceAccountSwitch: true });
             }}
@@ -2424,9 +2737,12 @@ export default function App() {
             contacts={unlockContacts}
             participantId={participantId}
             isVerifiedMentorAdmin={isVerifiedMentorAdmin}
+            cohostTier={userAccessProfile.tier}
             mentorEmail={mentorUser?.email || null}
             mentorAuthExternalError={mentorAuthExternalError}
             initialHighlightedMaterialId={initialQrTargetRef.current.materialId}
+            activeEventCode={activeEventCode}
+            activeEventLabel={activeEventLabel}
             onLoginMentorGoogle={async () => {
               setMentorAuthExternalError('');
               await loginWithGoogle({ forceAccountSwitch: true });
@@ -2539,6 +2855,7 @@ export default function App() {
         isUnlocked={isPresenterUnlocked}
         isPublicContext={isPublicHeaderOnly}
         mentorUser={mentorUser}
+        cohostTier={userAccessProfile.tier}
         onLoginMentorGoogle={async () => {
           await loginWithGoogle({ forceAccountSwitch: true });
         }}

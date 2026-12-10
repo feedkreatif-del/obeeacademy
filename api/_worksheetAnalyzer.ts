@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { GoogleGenAI, Type } from '@google/genai';
 import type { Schema } from '@google/genai';
@@ -110,33 +111,87 @@ const MAX_FILES = 6;
 const MAX_SINGLE_FILE_BYTES = 12 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 15 * 1024 * 1024;
 
-let cachedFirebaseApiKey: string | null = null;
+interface FirebaseServerMeta {
+  apiKey: string;
+  projectId: string;
+  firestoreDatabaseId: string;
+}
 
-function resolveFirebaseWebApiKey(): string {
-  if (cachedFirebaseApiKey) return cachedFirebaseApiKey;
+let cachedFirebaseMeta: FirebaseServerMeta | null = null;
 
-  const fromEnv =
+function resolveFirebaseServerMeta(): FirebaseServerMeta {
+  if (cachedFirebaseMeta) return cachedFirebaseMeta;
+
+  let apiKey =
     process.env.FIREBASE_WEB_API_KEY?.trim() ||
     process.env.VITE_FIREBASE_API_KEY?.trim() ||
     '';
-  if (fromEnv) {
-    cachedFirebaseApiKey = fromEnv;
-    return fromEnv;
-  }
+  let projectId =
+    process.env.FIREBASE_PROJECT_ID?.trim() ||
+    process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+    '';
+  let firestoreDatabaseId =
+    process.env.FIRESTORE_DATABASE_ID?.trim() ||
+    process.env.VITE_FIRESTORE_DATABASE_ID?.trim() ||
+    '';
 
   try {
     const configUrl = new URL('../firebase-applet-config.json', import.meta.url);
     const raw = fs.readFileSync(configUrl, 'utf-8');
-    const parsed = JSON.parse(raw) as { apiKey?: unknown };
-    if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
-      cachedFirebaseApiKey = parsed.apiKey.trim();
-      return cachedFirebaseApiKey;
+    const parsed = JSON.parse(raw) as {
+      apiKey?: unknown;
+      projectId?: unknown;
+      firestoreDatabaseId?: unknown;
+    };
+    if (!apiKey && typeof parsed.apiKey === 'string') apiKey = parsed.apiKey.trim();
+    if (!projectId && typeof parsed.projectId === 'string') projectId = parsed.projectId.trim();
+    if (!firestoreDatabaseId && typeof parsed.firestoreDatabaseId === 'string') {
+      firestoreDatabaseId = parsed.firestoreDatabaseId.trim();
     }
   } catch {
     // Ignore missing config file; handled below
   }
 
-  return '';
+  cachedFirebaseMeta = {
+    apiKey,
+    projectId,
+    firestoreDatabaseId: firestoreDatabaseId || '(default)',
+  };
+  return cachedFirebaseMeta;
+}
+
+async function checkCohostMentorViaRest(
+  email: string,
+  idToken: string,
+  meta: FirebaseServerMeta
+): Promise<boolean> {
+  if (!meta.projectId) return false;
+  const emailHash = crypto.createHash('sha256').update(email.toLowerCase()).digest('hex');
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      meta.projectId
+    )}/databases/${encodeURIComponent(meta.firestoreDatabaseId)}/documents/cohosts/${encodeURIComponent(
+      emailHash
+    )}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+    if (!res.ok) return false;
+    const docData = (await res.json()) as {
+      fields?: {
+        active?: { booleanValue?: boolean };
+        role?: { stringValue?: string };
+      };
+    };
+    const isActive = docData.fields?.active?.booleanValue === true;
+    const role = docData.fields?.role?.stringValue || '';
+    return isActive && role === 'cohost_mentor';
+  } catch {
+    return false;
+  }
 }
 
 async function verifyMentorFirebaseToken(
@@ -147,7 +202,7 @@ async function verifyMentorFirebaseToken(
       ok: false,
       status: 401,
       message:
-        'Sesi verifikasi mentor diperlukan. Login Google mentor (feedkreatif@gmail.com) sebelum menjalankan analisa AI.',
+        'Sesi verifikasi mentor diperlukan. Login Google mentor atau Co-Host Mentor sebelum menjalankan analisa AI.',
     };
   }
 
@@ -160,8 +215,8 @@ async function verifyMentorFirebaseToken(
     };
   }
 
-  const firebaseApiKey = resolveFirebaseWebApiKey();
-  if (!firebaseApiKey) {
+  const meta = resolveFirebaseServerMeta();
+  if (!meta.apiKey) {
     return {
       ok: false,
       status: 500,
@@ -172,7 +227,7 @@ async function verifyMentorFirebaseToken(
   try {
     const lookupRes = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(
-        firebaseApiKey
+        meta.apiKey
       )}`,
       {
         method: 'POST',
@@ -203,15 +258,28 @@ async function verifyMentorFirebaseToken(
       };
     }
 
-    if (email !== ALLOWED_ADMIN_EMAIL || user?.emailVerified !== true) {
+    if (user?.emailVerified !== true) {
       return {
         ok: false,
         status: 403,
-        message: `Akses ditolak (${email}). Fitur Bedah Tugas AI hanya untuk mentor terverifikasi (${ALLOWED_ADMIN_EMAIL}).`,
+        message: `Email akun Google (${email}) belum terverifikasi.`,
       };
     }
 
-    return { ok: true, email };
+    if (email === ALLOWED_ADMIN_EMAIL) {
+      return { ok: true, email };
+    }
+
+    const isCohostMentor = await checkCohostMentorViaRest(email, idToken, meta);
+    if (isCohostMentor) {
+      return { ok: true, email };
+    }
+
+    return {
+      ok: false,
+      status: 403,
+      message: `Akses ditolak (${email}). Fitur Bedah Tugas AI hanya untuk mentor utama (${ALLOWED_ADMIN_EMAIL}) atau Co-Host Mentor terdaftar.`,
+    };
   } catch (err) {
     console.error('Firebase token verification error:', err);
     return {
@@ -510,6 +578,13 @@ export async function handleWorksheetAnalyzeRequest(params: {
     .filter(Boolean)
     .join('\n');
 
+  const MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+  const isTransientGeminiError = (msg: string): boolean =>
+    /503|UNAVAILABLE|high demand|overloaded|429|RESOURCE_EXHAUSTED|quota|ECONNRESET|ETIMEDOUT|fetch failed|network/i.test(
+      msg
+    );
+  const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
   try {
     const ai = new GoogleGenAI({
       apiKey: geminiApiKey,
@@ -520,16 +595,46 @@ export async function handleWorksheetAnalyzeRequest(params: {
       },
     });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: [...validatedParts, { text: promptText }],
-      config: {
-        systemInstruction:
-          'Anda adalah Mentor Senior Bisnis & Branding UMKM di obeeAcademy (Obeecreatives). Anda ahli membaca lembar kerja tulisan tangan maupun PDF hasil kerja peserta UMKM, mengevaluasi strategi pemasaran, positioning, kemasan, dan keuangan praktis, lalu menghasilkan laporan bedah tugas terstruktur serta saran kalimat perbaikan siap pakai dalam Bahasa Indonesia.',
-        responseMimeType: 'application/json',
-        responseSchema: WORKSHEET_ANALYSIS_SCHEMA,
-      },
-    });
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+    let modelUsed: string = MODEL_CANDIDATES[0];
+    let lastError: unknown = null;
+
+    outerLoop: for (const candidateModel of MODEL_CANDIDATES) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await ai.models.generateContent({
+            model: candidateModel,
+            contents: [...validatedParts, { text: promptText }],
+            config: {
+              systemInstruction:
+                'Anda adalah Mentor Senior Bisnis & Branding UMKM di obeeAcademy (Obeecreatives). Anda ahli membaca lembar kerja tulisan tangan maupun PDF hasil kerja peserta UMKM, mengevaluasi strategi pemasaran, positioning, kemasan, dan keuangan praktis, lalu menghasilkan laporan bedah tugas terstruktur serta saran kalimat perbaikan siap pakai dalam Bahasa Indonesia.',
+              responseMimeType: 'application/json',
+              responseSchema: WORKSHEET_ANALYSIS_SCHEMA,
+            },
+          });
+          modelUsed = candidateModel;
+          lastError = null;
+          break outerLoop;
+        } catch (err) {
+          lastError = err;
+          const errMsg = err instanceof Error ? err.message : String(err || '');
+          console.warn(
+            `Gemini attempt ${attempt + 1} failed on ${candidateModel}:`,
+            errMsg.slice(0, 220)
+          );
+          if (!isTransientGeminiError(errMsg)) {
+            throw err;
+          }
+          if (attempt === 0) {
+            await sleepMs(900 + Math.floor(Math.random() * 400));
+          }
+        }
+      }
+    }
+
+    if (!response) {
+      throw lastError || new Error('503 UNAVAILABLE');
+    }
 
     const rawText = (response.text || '').trim();
     if (!rawText) {
@@ -679,12 +784,23 @@ export async function handleWorksheetAnalyzeRequest(params: {
       body: {
         rubricId: rubric.id,
         rubricTitle: rubric.title,
+        modelUsed,
         analysis: normalizedAnalysis,
       },
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Gemini analyzeWorksheet error:', errMsg);
+
+    if (/503|UNAVAILABLE|high demand|overloaded/i.test(errMsg)) {
+      return {
+        status: 503,
+        body: {
+          error:
+            'Server AI sedang mengalami lonjakan permintaan sementara (503). Sistem sudah mencoba ulang otomatis dan model cadangan namun masih padat — tunggu 15–30 detik lalu coba analisa ulang.',
+        },
+      };
+    }
 
     if (/429|RESOURCE_EXHAUSTED|quota/i.test(errMsg)) {
       return {
