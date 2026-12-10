@@ -61,6 +61,8 @@ import {
   CohostMember,
   CohostRole,
   WorksheetAnalysisRecord,
+  CompanyProfileConfig,
+  ProposalSegmentId,
 } from './types';
 import {
   DEFAULT_EVENT_CODE,
@@ -120,11 +122,17 @@ import { VISUAL_IDENTITY_CURRICULUM } from './data/visualIdentity';
 import { FOTO_PRODUK_DASAR_CURRICULUM } from './data/fotoProdukDasar';
 import { LAPORAN_KEUANGAN_UMKM_CURRICULUM } from './data/laporanKeuanganUmkm';
 import { MaterialsBankModal } from './components/MaterialsBankModal';
-import { Download, BookOpen, Lock, Unlock, ShieldCheck, Settings, Layers, CalendarCheck } from 'lucide-react';
+import { Download, BookOpen, Lock, Unlock, ShieldCheck, Settings, Layers, CalendarCheck, Building2 } from 'lucide-react';
 import { SystemGuideModal } from './components/SystemGuideModal';
 import { PresenterAuthModal } from './components/PresenterAuthModal';
 import { CommitteePreviewView } from './components/CommitteePreviewView';
 import { ClassUnlockPortalView } from './components/ClassUnlockPortalView';
+import { CompanyProfileView } from './components/CompanyProfileView';
+import {
+  DEFAULT_COMPANY_PROFILE,
+  saveCompanyProfile,
+  subscribeCompanyProfile,
+} from './utils/companyProfile';
 
 const DEFAULT_SESSION_STATE: SessionStateDoc = {
   activeQuestion: 0,
@@ -255,7 +263,8 @@ export default function App() {
       v === 'remote' ||
       v === 'guide' ||
       v === 'preview' ||
-      v === 'bursa'
+      v === 'bursa' ||
+      v === 'profile'
     ) {
       return v;
     }
@@ -266,6 +275,30 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('view') === 'bursa';
   });
+
+  const [forcePublicProfile, setForcePublicProfile] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('view') === 'profile';
+  });
+
+  const initialProfileParamsRef = useRef<{
+    seg: ProposalSegmentId;
+    to: string;
+  }>(
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const rawSeg = params.get('seg');
+      const validSeg: ProposalSegmentId =
+        rawSeg === 'instansi' ||
+        rawSeg === 'sekolah' ||
+        rawSeg === 'komunitas' ||
+        rawSeg === 'korporasi'
+          ? rawSeg
+          : 'umum';
+      const rawTo = (params.get('to') || '').trim().slice(0, 80);
+      return { seg: validSeg, to: rawTo };
+    })()
+  );
 
   const [isGuideModalOpen, setIsGuideModalOpen] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -388,6 +421,7 @@ export default function App() {
   const [unlockCampaign, setUnlockCampaign] = useState<UnlockCampaignDoc>(DEFAULT_UNLOCK_CAMPAIGN);
   const [unlockVotes, setUnlockVotes] = useState<UnlockVoteDoc[]>([]);
   const [unlockContacts, setUnlockContacts] = useState<UnlockContactDoc[]>([]);
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileConfig>(DEFAULT_COMPANY_PROFILE);
   const [dismissedFlipchartTs, setDismissedFlipchartTs] = useState<number>(() => {
     try {
       const saved = window.localStorage.getItem('partnerup_flipchart_dismissed_ts_v1');
@@ -545,6 +579,12 @@ export default function App() {
   // Subscribe to Event Archives (multi-client batch isolation)
   useEffect(() => {
     const unsub = subscribeEventArchives(db, setEventArchives);
+    return () => unsub();
+  }, []);
+
+  // Subscribe to obeeAcademy Company Profile & Marketing Kit configuration
+  useEffect(() => {
+    const unsub = subscribeCompanyProfile(db, setCompanyProfile);
     return () => unsub();
   }, []);
 
@@ -1864,6 +1904,12 @@ export default function App() {
     );
   };
 
+  // Company Profile & Marketing Kit Handler
+  const handleSaveCompanyProfile = async (nextProfile: CompanyProfileConfig) => {
+    const saved = await saveCompanyProfile(db, nextProfile);
+    setCompanyProfile(saved);
+  };
+
   // Bursa Kelas & Voting Kuota Handlers
   const handleSaveUnlockCampaign = async (nextCampaign: UnlockCampaignDoc) => {
     try {
@@ -2250,16 +2296,23 @@ export default function App() {
 
   const isPublicBursaHeader =
     viewRole === 'bursa' && forcePublicBursa && !isPresenterUnlocked;
-  const isPublicHeaderOnly = viewRole === 'participant' || isPublicBursaHeader;
+  const isPublicProfileMode =
+    viewRole === 'profile' && forcePublicProfile && !isPresenterUnlocked;
+  const isPublicHeaderOnly =
+    viewRole === 'participant' || isPublicBursaHeader || isPublicProfileMode;
 
   return (
     <div
       className={`min-h-screen w-full max-w-full overflow-x-hidden flex flex-col text-[#1F3A5F] ${
-        viewRole === 'bursa' ? 'bg-[#F6F8FB]' : 'bg-[#FFF7EC]'
+        viewRole === 'bursa'
+          ? 'bg-[#F6F8FB]'
+          : viewRole === 'profile'
+          ? 'bg-[#FAF9F6]'
+          : 'bg-[#FFF7EC]'
       }`}
     >
       {/* Conditional Header: Clean Participant/Public Header vs Presenter/Organizer 3-Zone Navigation */}
-      {isPublicHeaderOnly ? (
+      {isPublicProfileMode ? null : isPublicHeaderOnly ? (
         <header className="w-full max-w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[#1F3A5F] text-white border-b border-white/10 sticky top-0 z-30 shadow-xs">
           <div
             onClick={handleSecretTrigger}
@@ -2395,6 +2448,21 @@ export default function App() {
             >
               <CalendarCheck className="w-3.5 h-3.5 text-[#F28C28]" />
               <span>Bursa Kelas</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setForcePublicProfile(false);
+                setViewRole('profile');
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 flex items-center gap-1 ${
+                viewRole === 'profile'
+                  ? 'text-[#F28C28] font-bold border-b-2 border-[#F28C28]'
+                  : ''
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5 text-[#F28C28]" />
+              <span>Proposal & Profil</span>
             </button>
           </nav>
 
@@ -2774,6 +2842,22 @@ export default function App() {
             onBackToPresenter={() => setViewRole('projector')}
           />
         )}
+
+        {viewRole === 'profile' && (
+          <CompanyProfileView
+            isHostMode={!isPublicProfileMode}
+            materials={materials}
+            profile={companyProfile}
+            initialSegmentId={initialProfileParamsRef.current.seg}
+            initialRecipientOrg={initialProfileParamsRef.current.to}
+            onSaveProfile={handleSaveCompanyProfile}
+            onBackToPresenter={() => setViewRole('projector')}
+            onOpenPreviewMaterial={async (mat) => {
+              await handleSelectActiveMaterial(mat);
+              setViewRole('preview');
+            }}
+          />
+        )}
       </main>
 
       {/* Floating Developer Quick Switcher for Presenter when simulating participant */}
@@ -2793,17 +2877,26 @@ export default function App() {
       {/* Footer: Differentiated for Participant vs Developer/Presenter */}
       <footer
         className={`border-t border-[#1F3A5F]/10 py-4 px-6 text-center text-xs text-[#1F3A5F]/65 flex flex-col sm:flex-row items-center justify-between gap-2 max-w-7xl mx-auto w-full ${
-          viewRole === 'bursa' ? 'bg-[#F6F8FB]' : 'bg-[#FFF7EC]'
+          viewRole === 'bursa'
+            ? 'bg-[#F6F8FB]'
+            : viewRole === 'profile'
+            ? 'bg-[#FAF9F6]'
+            : 'bg-[#FFF7EC]'
         }`}
       >
         <span className="flex flex-wrap items-center justify-center gap-1.5">
           <span>
             {isPublicBursaHeader
               ? unlockCampaign.organizerName || 'obeeAcademy'
+              : isPublicProfileMode
+              ? companyProfile.brandName
               : `${customContent.seminarTitle} · ${customContent.organizerName}`}
           </span>
           <span className="text-[#1F3A5F]/30">·</span>
-          <span className="font-bold text-[#1F3A5F]">
+          <span
+            onClick={isPublicProfileMode ? handleSecretTrigger : undefined}
+            className="font-bold text-[#1F3A5F] select-none"
+          >
             Part of obee<span className="text-[#DC2626]">creatives</span>
           </span>
         </span>
@@ -2819,7 +2912,11 @@ export default function App() {
         ) : (
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-[#1F3A5F]/55">
-              {isPublicBursaHeader ? 'Portal Bursa Materi Pelatihan' : 'Portal Interaktif Peserta'}
+              {isPublicBursaHeader
+                ? 'Portal Bursa Materi Pelatihan'
+                : isPublicProfileMode
+                ? 'Company Profile & Proposal Kemitraan'
+                : 'Portal Interaktif Peserta'}
             </span>
           </div>
         )}
@@ -2849,6 +2946,9 @@ export default function App() {
         onSelectRole={(r) => {
           if (r === 'bursa') {
             setForcePublicBursa(false);
+          }
+          if (r === 'profile') {
+            setForcePublicProfile(false);
           }
           setViewRole(r);
         }}

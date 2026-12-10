@@ -33,6 +33,7 @@ import {
   Check,
   CalendarCheck,
   UserCheck,
+  Building2,
 } from 'lucide-react';
 
 interface PresenterAuthModalProps {
@@ -287,6 +288,13 @@ export const PresenterAuthModal: React.FC<PresenterAuthModalProps> = ({
       desc: 'Poster materi PNG, voting topik & jadwal minimal 15 peserta',
       icon: <CalendarCheck className="w-5 h-5 text-[#F28C28]" />,
       color: 'border-amber-200 hover:border-[#F28C28]',
+    },
+    {
+      role: 'profile',
+      label: 'Company Profile & Proposal',
+      desc: 'Marketing kit, generator PDF klien & kontak penawaran',
+      icon: <Building2 className="w-5 h-5 text-[#1F3A5F]" />,
+      color: 'border-slate-300 hover:border-[#1F3A5F]',
     },
     {
       role: 'participant',
