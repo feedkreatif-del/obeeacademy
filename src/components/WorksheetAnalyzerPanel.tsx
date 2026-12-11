@@ -328,16 +328,28 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
               <div className="text-white/75">PDF (&le; 3 MB) &bull; JPG / PNG / WebP</div>
               <div className="text-white/75">Maks. 6 file per sesi analisa</div>
             </div>
-            <a
-              href="https://obeemarketeamai.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs"
-              title="Buka platform agensi obeeMarketeam AI untuk penyusunan Brand Brain & Riset Value Proposition"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span>Buka obeeMarketeam AI</span>
-            </a>
+            <div className="flex flex-wrap sm:justify-end gap-2">
+              <a
+                href="https://obeemarketeamai.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                title="Buka platform agensi obeeMarketeam AI untuk penyusunan Brand Brain & Riset Value Proposition"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>Buka obeeMarketeam AI</span>
+              </a>
+              <a
+                href="https://visual-moodboard.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                title="Buka obeecreatives — Logo & Packaging Toolkit untuk audit visual, moodboard, & desain kemasan"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
+                <span>Logo &amp; Packaging Toolkit</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -793,6 +805,17 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   <span>Bangun Brand Brain (obeeMarketeam AI)</span>
+                </a>
+
+                <a
+                  href="https://visual-moodboard.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-[#2A9D8F] hover:bg-[#218276] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  title="Tindak lanjuti ke obeecreatives — Logo & Packaging Toolkit untuk desain kemasan & audit visual"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>Desain &amp; Kemasan (Packaging Toolkit)</span>
                 </a>
               </div>
 

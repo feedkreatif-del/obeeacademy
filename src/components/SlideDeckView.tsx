@@ -2467,7 +2467,7 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
               </>
             )}
 
-            {/* Tautan cepat ke obeeMarketeam AI (Brand Brain & Marketing Engine) */}
+            {/* Tautan cepat ke obeeMarketeam AI & Packaging Toolkit */}
             <a
               href="https://obeemarketeamai.vercel.app/"
               target="_blank"
@@ -2477,6 +2477,17 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
             >
               <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
               <span>obeeMarketeam AI</span>
+            </a>
+
+            <a
+              href="https://visual-moodboard.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#EEF7F6] text-[#1F3A5F] border border-[#2A9D8F]/45 hover:bg-[#2A9D8F] hover:text-white transition-colors whitespace-nowrap shrink-0 shadow-xs"
+              title="Buka obeecreatives — Logo & Packaging Toolkit untuk demonstrasi visual, moodboard, & kemasan"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#2A9D8F] shrink-0" />
+              <span>Packaging Toolkit</span>
             </a>
 
             {/* Unduh Presentasi PowerPoint (.pptx) */}
@@ -2608,6 +2619,17 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
               >
                 <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
                 <span>obeeMarketeam AI</span>
+              </a>
+
+              <a
+                href="https://visual-moodboard.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                title="Buka obeecreatives — Logo & Packaging Toolkit untuk demo live desain kemasan & moodboard"
+              >
+                <ExternalLink className="w-4 h-4 text-[#2A9D8F] shrink-0" />
+                <span>Packaging Toolkit</span>
               </a>
 
               <a

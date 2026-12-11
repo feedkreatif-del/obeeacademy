@@ -3439,6 +3439,16 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
             <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
             <span>obeeMarketeam AI</span>
           </a>
+          <a
+            href="https://visual-moodboard.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-xl bg-[#EEF7F6] border border-[#2A9D8F]/45 hover:bg-[#2A9D8F] hover:text-white text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            title="Buka obeecreatives — Logo & Packaging Toolkit untuk pengerjaan visual, logo, & kemasan"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#2A9D8F] shrink-0" />
+            <span>Logo &amp; Packaging Toolkit</span>
+          </a>
           {onBackToPresenter && (
             <button
               type="button"
@@ -3885,6 +3895,16 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
                   <span>Buka obeeMarketeam AI (Brand Brain)</span>
+                </a>
+                <a
+                  href="https://visual-moodboard.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#2A9D8F] hover:bg-[#218276] text-white font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  title="Buka obeecreatives — Logo & Packaging Toolkit untuk pengerjaan logo, kemasan, & audit visual klien"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>Logo &amp; Packaging Toolkit</span>
                 </a>
                 <button
                   type="button"

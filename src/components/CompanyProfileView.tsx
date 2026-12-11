@@ -1258,28 +1258,39 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
               </div>
             </div>
 
-            {/* Agency Technology Ecosystem Block: obeeMarketeam AI */}
+            {/* Agency Technology Ecosystem Block: obeeMarketeam AI & Logo & Packaging Toolkit */}
             <div className="p-6 sm:p-8 rounded-2xl bg-[#FAF9F6] border border-[#1F3A5F]/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-2 max-w-3xl">
+              <div className="space-y-2 max-w-2xl">
                 <div className="text-xs uppercase tracking-widest text-[#D97706] font-bold">
                   Ekosistem Teknologi Pendukung Agensi
                 </div>
                 <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F3A5F]">
-                  Didukung Mesin Brand Brain: obeeMarketeam AI
+                  Didukung obeeMarketeam AI &amp; Logo &amp; Packaging Toolkit
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  Untuk instansi, inkubator bisnis, maupun klien korporasi yang membutuhkan akselerasi pasca-pelatihan, Obeecreatives mengintegrasikan kurikulum kelas dengan platform internal <strong>obeeMarketeam AI</strong> — mesin riset <em>search intent</em>, perumusan <em>Brand Brain &amp; Value Proposition</em> berbasis URL maupun audit pasar nyata, hingga kesiapan eksekusi kampanye digital.
+                  Untuk instansi, inkubator bisnis, maupun klien korporasi yang membutuhkan akselerasi pasca-pelatihan, Obeecreatives mengintegrasikan kurikulum kelas dengan <strong>obeeMarketeam AI</strong> (riset <em>search intent</em>, perumusan <em>Brand Brain &amp; Value Proposition</em>, dan kampanye digital) serta <strong>obeecreatives — Logo &amp; Packaging Toolkit</strong> (moodboard identitas visual, teks &amp; mockup kemasan 3D, audit <em>silent selling</em>, hingga kesiapan cetak &amp; studio foto produk).
                 </p>
               </div>
-              <a
-                href="https://obeemarketeamai.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-3 rounded-xl bg-[#1F3A5F] hover:bg-[#162a45] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs transition-colors"
-              >
-                <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
-                <span>Kunjungi obeeMarketeam AI</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href="https://obeemarketeamai.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-3 rounded-xl bg-[#1F3A5F] hover:bg-[#162a45] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
+                  <span>obeeMarketeam AI</span>
+                </a>
+                <a
+                  href="https://visual-moodboard.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-[#2A9D8F]/50 text-[#1F3A5F] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4 text-[#2A9D8F] shrink-0" />
+                  <span>Logo &amp; Packaging Toolkit</span>
+                </a>
+              </div>
             </div>
           </div>
         </section>

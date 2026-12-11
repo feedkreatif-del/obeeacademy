@@ -270,6 +270,17 @@ export const ProjectorView: React.FC<ProjectorViewProps> = ({
               <span>Marketeam AI</span>
             </a>
 
+            <a
+              href="https://visual-moodboard.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              title="Buka obeecreatives — Logo & Packaging Toolkit untuk demonstrasi visual & desain kemasan"
+            >
+              <ExternalLink className="w-4 h-4 text-[#2A9D8F] shrink-0" />
+              <span>Packaging Toolkit</span>
+            </a>
+
             <button
               onClick={() => setShowQrModal(true)}
               className="px-3.5 py-2 rounded-xl bg-[#2A9D8F] hover:bg-[#218276] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"

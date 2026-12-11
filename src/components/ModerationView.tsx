@@ -280,6 +280,17 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
               <span>obeeMarketeam AI</span>
             </a>
 
+            <a
+              href="https://visual-moodboard.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2.5 rounded-xl bg-[#EEF7F6] border border-[#2A9D8F]/45 hover:bg-[#2A9D8F] hover:text-white text-[#1F3A5F] text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-2xs whitespace-nowrap shrink-0"
+              title="Buka obeecreatives — Logo & Packaging Toolkit untuk demo visual, moodboard, & kemasan"
+            >
+              <ExternalLink className="w-4 h-4 text-[#2A9D8F] shrink-0" />
+              <span>Packaging Toolkit</span>
+            </a>
+
             <button
               type="button"
               onClick={onOpenContentEditor}
