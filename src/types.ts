@@ -4,7 +4,7 @@ export type { SlideImagePosition };
 export type InteractiveMode = 'worksheet' | 'poll' | 'qna' | 'external';
 export type ViewRole = 'projector' | 'participant' | 'moderation' | 'slides' | 'editor' | 'extend' | 'remote' | 'guide' | 'preview' | 'bursa' | 'profile';
 export type SlideTransitionStyle = 'slide' | 'zoom' | 'fade';
-export type SlideDrawerMode = 'none' | 'answers' | 'poll' | 'qna' | 'qr';
+export type SlideDrawerMode = 'none' | 'answers' | 'poll' | 'qna' | 'qr' | 'casestudy';
 
 export interface SessionStateDoc {
   activeQuestion: number;

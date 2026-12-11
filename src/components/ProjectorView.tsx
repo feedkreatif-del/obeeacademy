@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { PWAInstallModalTrigger } from './PWAInstallButton';
 import { downloadQrCodeAsPng, downloadQrCodeAsSvg, buildQrWhatsAppShareUrl } from '../utils/qrExport';
 import { FlipchartCanvasModal } from './FlipchartCanvasModal';
+import { GarvinoesCaseStudyPanel } from './GarvinoesCaseStudyPanel';
 import {
   ChevronLeft,
   ChevronRight,
@@ -90,11 +91,18 @@ export const ProjectorView: React.FC<ProjectorViewProps> = ({
   onPublishFlipchart,
 }) => {
   const [showQrModal, setShowQrModal] = useState(false);
+  const [showCaseStudyModal, setShowCaseStudyModal] = useState(false);
   const [isFlipchartOpen, setIsFlipchartOpen] = useState(false);
   const [dismissedRemoteTs, setDismissedRemoteTs] = useState<number>(0);
   const [isFullscreenStage, setIsFullscreenStage] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
+
+  const isVpSesi1Curriculum = questions.some(
+    (q) =>
+      q.sectionTitle.includes('Rational Value') ||
+      q.sectionTitle.includes('Apa Itu Value Proposition?')
+  );
 
   const effectiveDismissedTs = Math.max(dismissedRemoteTs, dismissedFlipchartTs);
   const isRemoteMirrorActive = Boolean(
@@ -238,6 +246,18 @@ export const ProjectorView: React.FC<ProjectorViewProps> = ({
               <PenTool className="w-4 h-4" />
               <span>Papan Tulis</span>
             </button>
+
+            {isVpSesi1Curriculum && (
+              <button
+                type="button"
+                onClick={() => setShowCaseStudyModal(true)}
+                className="px-3.5 py-2 rounded-xl bg-[#FFF7EC] hover:bg-white text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                title="Tampilkan contoh artikel studi kasus Value Proposition Garvinoes & unduh PDF"
+              >
+                <BookOpen className="w-4 h-4 text-[#F28C28]" />
+                <span>Studi Kasus Garvinoes</span>
+              </button>
+            )}
 
             <button
               onClick={() => setShowQrModal(true)}
@@ -1227,6 +1247,25 @@ export const ProjectorView: React.FC<ProjectorViewProps> = ({
             >
               Tutup Layar QR
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL STUDI KASUS VALUE PROPOSITION GARVINOES */}
+      {showCaseStudyModal && (
+        <div
+          onClick={() => setShowCaseStudyModal(false)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFF7EC] border-4 border-[#F28C28] rounded-3xl max-w-5xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-7 shadow-2xl"
+          >
+            <GarvinoesCaseStudyPanel
+              seminarTitle={seminarTitle}
+              organizerName={organizerName}
+              onClose={() => setShowCaseStudyModal(false)}
+            />
           </div>
         </div>
       )}

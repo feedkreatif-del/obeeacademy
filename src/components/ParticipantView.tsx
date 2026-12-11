@@ -31,6 +31,8 @@ import {
   buildWhatsAppShareUrl,
 } from '../utils/handoutExport';
 import { exportCurriculumToPowerPoint } from '../utils/pptxExport';
+import { exportGarvinoesCaseStudyPdf } from '../utils/garvinoesCaseStudyPdf';
+import { GarvinoesCaseStudyPanel } from './GarvinoesCaseStudyPanel';
 import {
   Send,
   CheckCircle2,
@@ -142,6 +144,7 @@ export const ParticipantView: React.FC<ParticipantViewProps> = ({
 
   // Copy states for Bio IG / WA Chat / Sticker Generator
   const [copiedType, setCopiedType] = useState<'ig' | 'wa' | 'sticker' | 'vp' | null>(null);
+  const [showCaseStudyModal, setShowCaseStudyModal] = useState(false);
 
   useEffect(() => {
     setAnswerText('');
@@ -1395,6 +1398,42 @@ export const ParticipantView: React.FC<ParticipantViewProps> = ({
                 </div>
               </button>
             </div>
+
+            {isVpSesi1 && (
+              <div className="pt-3 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#F28C28]">
+                    Contoh Artikel Studi Kasus Nyata (Sudah Sesuai 7 Parameter VP)
+                  </p>
+                  <p className="text-xs sm:text-sm font-semibold text-white">
+                    Garvinoes: Jam Tangan Hibrida Kayu & Baja · Revisi Artikel & Bedah 3 Alat Uji
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowCaseStudyModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-white text-[#1F3A5F] hover:bg-[#FFF7EC] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                    <span>Baca di HP</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportGarvinoesCaseStudyPdf({
+                        seminarTitle,
+                        organizerName,
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Unduh PDF Studi Kasus</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Instant Marketing Kit Generator */}
@@ -1562,6 +1601,32 @@ export const ParticipantView: React.FC<ParticipantViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {isVpSesi1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShowCaseStudyModal(true)}
+                          className="px-3 py-2 rounded-xl bg-[#FFF7EC] border border-[#F28C28]/50 text-[#1F3A5F] hover:bg-[#F28C28] hover:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>Studi Kasus VP</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportGarvinoesCaseStudyPdf({
+                              seminarTitle,
+                              organizerName,
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl bg-[#2A9D8F] hover:bg-[#218276] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>PDF Garvinoes</span>
+                        </button>
+                      </>
+                    )}
+
                     <button
                       type="button"
                       onClick={async () => {
@@ -1752,6 +1817,24 @@ export const ParticipantView: React.FC<ParticipantViewProps> = ({
               </>
             );
           })()}
+        </div>
+      )}
+
+      {showCaseStudyModal && (
+        <div
+          onClick={() => setShowCaseStudyModal(false)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFF7EC] border-4 border-[#F28C28] rounded-3xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-4 sm:p-6 shadow-2xl"
+          >
+            <GarvinoesCaseStudyPanel
+              seminarTitle={seminarTitle}
+              organizerName={organizerName}
+              onClose={() => setShowCaseStudyModal(false)}
+            />
+          </div>
         </div>
       )}
     </div>

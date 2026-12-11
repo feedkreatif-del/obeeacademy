@@ -21,6 +21,8 @@ import {
 import { printSlideDeckHandout } from '../utils/handoutExport';
 import { exportCurriculumToPowerPoint } from '../utils/pptxExport';
 import { exportFacilitatorDeepDivePdf } from '../utils/facilitatorPdfExport';
+import { exportGarvinoesCaseStudyPdf } from '../utils/garvinoesCaseStudyPdf';
+import { GarvinoesCaseStudyPanel } from './GarvinoesCaseStudyPanel';
 import { FlipchartCanvasModal, loadFlipchartStateLocal } from './FlipchartCanvasModal';
 import { downloadQrCodeAsPng, downloadQrCodeAsSvg, buildQrWhatsAppShareUrl } from '../utils/qrExport';
 import { QRCodeSVG } from 'qrcode.react';
@@ -58,6 +60,7 @@ import {
   Lock,
   Unlock,
   PenTool,
+  BookOpen,
 } from 'lucide-react';
 
 interface SlideStepInfo {
@@ -1616,6 +1619,16 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                               <span>Buka Grafik Polling Live</span>
                             </button>
                           )}
+                          {isVpSesi1Curriculum && safeSlideIndex >= 12 && safeSlideIndex <= 15 && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleDrawer('casestudy')}
+                              className="px-3.5 py-2 rounded-xl bg-[#1F3A5F] text-white font-bold text-xs sm:text-sm hover:bg-[#162944] transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                            >
+                              <BookOpen className="w-4 h-4 text-[#F28C28]" />
+                              <span>Studi Kasus: Garvinoes</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </motion.div>
@@ -1725,6 +1738,22 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                       <span>Polling ({currentPollVotes.length})</span>
                     </button>
                   )}
+
+                  {isVpSesi1Curriculum && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDrawer('casestudy')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                        activeSlideDrawer === 'casestudy'
+                          ? 'bg-white text-[#1F3A5F]'
+                          : 'bg-[#1F3A5F] text-white hover:bg-[#162944]'
+                      }`}
+                      title="Tampilkan contoh studi kasus artikel Value Proposition Garvinoes"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                      <span>Studi Kasus VP</span>
+                    </button>
+                  )}
                 </>
               )}
 
@@ -1790,6 +1819,8 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                   {activeSlideDrawer === 'poll' && (drawerPoll?.title || 'Hasil Live Polling')}
                   {activeSlideDrawer === 'qna' && 'Papan Tanya Jawab (Q&A Anonim) & Voting Peserta'}
                   {activeSlideDrawer === 'qr' && 'Scan QR Code di HP Anda'}
+                  {activeSlideDrawer === 'casestudy' &&
+                    'Contoh Studi Kasus Artikel Value Proposition: Garvinoes'}
                 </h3>
               </div>
               <button
@@ -2199,6 +2230,14 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                 )}
               </div>
             )}
+
+            {activeSlideDrawer === 'casestudy' && (
+              <GarvinoesCaseStudyPanel
+                seminarTitle={seminarTitle}
+                organizerName={organizerName}
+                readOnlyStage={isAudienceExtendWindow}
+              />
+            )}
           </div>
         </div>
       )}
@@ -2394,6 +2433,39 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
               <FileText className="w-3.5 h-3.5 text-[#F28C28]" />
               <span>PDF Pendalaman</span>
             </button>
+
+            {isVpSesi1Curriculum && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleToggleDrawer('casestudy')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs ${
+                    activeSlideDrawer === 'casestudy'
+                      ? 'bg-[#F28C28] text-white'
+                      : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:bg-[#F28C28] hover:text-white'
+                  }`}
+                  title="Tampilkan contoh artikel studi kasus Value Proposition Garvinoes di kelas (tersinkron ke proyektor)"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Studi Kasus Garvinoes</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportGarvinoesCaseStudyPdf({
+                      seminarTitle,
+                      organizerName,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#2A9D8F] text-white hover:bg-[#218276] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                  title="Unduh file PDF contoh artikel studi kasus Value Proposition Garvinoes"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>PDF Studi Kasus</span>
+                </button>
+              </>
+            )}
 
             {/* Unduh Presentasi PowerPoint (.pptx) */}
             <button
@@ -2667,6 +2739,25 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                         {activeSlideDrawer === 'poll'
                           ? 'Tutup Grafik Polling'
                           : `Tampilkan Grafik Polling (${currentPollVotes.length})`}
+                      </span>
+                    </button>
+                  )}
+
+                  {isVpSesi1Curriculum && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDrawer('casestudy')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        activeSlideDrawer === 'casestudy'
+                          ? 'bg-[#1F3A5F] text-white'
+                          : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:border-[#F28C28]'
+                      }`}
+                    >
+                      <BookOpen className="w-4 h-4 text-[#F28C28]" />
+                      <span>
+                        {activeSlideDrawer === 'casestudy'
+                          ? 'Tutup Studi Kasus Garvinoes'
+                          : 'Tampilkan Studi Kasus Garvinoes'}
                       </span>
                     </button>
                   )}

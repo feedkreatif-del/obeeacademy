@@ -1276,6 +1276,25 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
           </button>
         </div>
 
+        {isVpSesi1Curriculum && (
+          <button
+            type="button"
+            onClick={() => handleToggleDrawer('casestudy')}
+            className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors border ${
+              activeSlideDrawer === 'casestudy'
+                ? 'bg-[#1F3A5F] text-white border-[#1F3A5F] shadow-sm'
+                : 'bg-[#FFF7EC] text-[#1F3A5F] border-[#F28C28]/50 hover:border-[#F28C28]'
+            }`}
+          >
+            <BookOpen className="w-4 h-4 text-[#F28C28] shrink-0" />
+            <span>
+              {activeSlideDrawer === 'casestudy'
+                ? 'Tutup Studi Kasus Garvinoes di Proyektor'
+                : 'Tampilkan Studi Kasus Garvinoes (Artikel VP & Audit)'}
+            </span>
+          </button>
+        )}
+
         {/* Tombol Papan Tulis / Flipchart khusus Tablet & Remote */}
         <button
           type="button"

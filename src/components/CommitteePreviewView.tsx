@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { printSlideDeckHandout } from '../utils/handoutExport';
 import { exportCurriculumToPowerPoint } from '../utils/pptxExport';
+import { exportGarvinoesCaseStudyPdf } from '../utils/garvinoesCaseStudyPdf';
+import { GarvinoesCaseStudyPanel } from './GarvinoesCaseStudyPanel';
 
 interface CommitteePreviewViewProps {
   customContent: CustomContentDoc;
@@ -42,6 +44,13 @@ export const CommitteePreviewView: React.FC<CommitteePreviewViewProps> = ({
   const [activeTab, setActiveTab] = useState<'slides' | 'questions' | 'polls' | 'qna'>('slides');
   const [selectedSlideIdx, setSelectedSlideIdx] = useState<number>(0);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showCaseStudyModal, setShowCaseStudyModal] = useState(false);
+
+  const isVpSesi1Curriculum = questions.some(
+    (q) =>
+      q.sectionTitle.includes('Rational Value') ||
+      q.sectionTitle.includes('Apa Itu Value Proposition?')
+  );
 
   const currentSlide = slides[selectedSlideIdx] || slides[0];
   const previewUrl = typeof window !== 'undefined'
@@ -146,6 +155,35 @@ export const CommitteePreviewView: React.FC<CommitteePreviewViewProps> = ({
               <Download className="w-3.5 h-3.5" />
               <span>Unduh PPTX</span>
             </button>
+
+            {isVpSesi1Curriculum && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCaseStudyModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-white text-[#1F3A5F] hover:bg-[#FFF7EC] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  title="Lihat contoh artikel studi kasus Value Proposition Garvinoes"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                  <span>Studi Kasus VP</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportGarvinoesCaseStudyPdf({
+                      seminarTitle,
+                      organizerName,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[#2A9D8F] hover:bg-[#218276] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  title="Unduh file PDF contoh artikel studi kasus Value Proposition Garvinoes"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>PDF Garvinoes</span>
+                </button>
+              </>
+            )}
 
             {onOpenPresenterPanel && (
               <button
@@ -647,6 +685,24 @@ export const CommitteePreviewView: React.FC<CommitteePreviewViewProps> = ({
           </div>
         )}
       </div>
+
+      {showCaseStudyModal && (
+        <div
+          onClick={() => setShowCaseStudyModal(false)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFF7EC] border-4 border-[#F28C28] rounded-3xl max-w-5xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-7 shadow-2xl"
+          >
+            <GarvinoesCaseStudyPanel
+              seminarTitle={seminarTitle}
+              organizerName={organizerName}
+              onClose={() => setShowCaseStudyModal(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
