@@ -259,6 +259,17 @@ export const ProjectorView: React.FC<ProjectorViewProps> = ({
               </button>
             )}
 
+            <a
+              href="https://obeemarketeamai.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              title="Buka platform obeeMarketeam AI untuk demonstrasi penyusunan Brand Brain peserta"
+            >
+              <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
+              <span>Marketeam AI</span>
+            </a>
+
             <button
               onClick={() => setShowQrModal(true)}
               className="px-3.5 py-2 rounded-xl bg-[#2A9D8F] hover:bg-[#218276] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"

@@ -1257,6 +1257,30 @@ export const CompanyProfileView: React.FC<CompanyProfileViewProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Agency Technology Ecosystem Block: obeeMarketeam AI */}
+            <div className="p-6 sm:p-8 rounded-2xl bg-[#FAF9F6] border border-[#1F3A5F]/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-3xl">
+                <div className="text-xs uppercase tracking-widest text-[#D97706] font-bold">
+                  Ekosistem Teknologi Pendukung Agensi
+                </div>
+                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F3A5F]">
+                  Didukung Mesin Brand Brain: obeeMarketeam AI
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Untuk instansi, inkubator bisnis, maupun klien korporasi yang membutuhkan akselerasi pasca-pelatihan, Obeecreatives mengintegrasikan kurikulum kelas dengan platform internal <strong>obeeMarketeam AI</strong> — mesin riset <em>search intent</em>, perumusan <em>Brand Brain &amp; Value Proposition</em> berbasis URL maupun audit pasar nyata, hingga kesiapan eksekusi kampanye digital.
+                </p>
+              </div>
+              <a
+                href="https://obeemarketeamai.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3 rounded-xl bg-[#1F3A5F] hover:bg-[#162a45] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs transition-colors"
+              >
+                <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
+                <span>Kunjungi obeeMarketeam AI</span>
+              </a>
+            </div>
           </div>
         </section>
 

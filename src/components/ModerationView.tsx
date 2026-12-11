@@ -262,11 +262,22 @@ export const ModerationView: React.FC<ModerationViewProps> = ({
               href={`${window.location.pathname}?view=preview`}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-900 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-900 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-2xs whitespace-nowrap shrink-0"
               title="Buka tampilan preview materi panitia (baca-saja tanpa akses edit)"
             >
               <Eye className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>Preview Materi Panitia</span>
+            </a>
+
+            <a
+              href="https://obeemarketeamai.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2.5 rounded-xl bg-[#FFF7EC] border border-[#F28C28]/45 hover:bg-[#F28C28] hover:text-white text-[#1F3A5F] text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-2xs whitespace-nowrap shrink-0"
+              title="Buka obeeMarketeam AI untuk menyusun Brand Brain & Riset Value Proposition secara langsung"
+            >
+              <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
+              <span>obeeMarketeam AI</span>
             </a>
 
             <button

@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   FileText,
   History,
@@ -321,10 +322,22 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
               Unggah hasil scan PDF atau foto tulisan tangan lembar kerja peserta UMKM. Sistem otomatis membaca isi tulisan, mengecek bagian yang masih kosong, memberi skor kelengkapan, merumuskan perbaikan <em>Sebelum → Sesudah</em>, dan menyiapkan draft feedback WhatsApp siap kirim.
             </p>
           </div>
-          <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs space-y-0.5 shrink-0">
-            <div className="font-bold text-white/95">Format Didukung</div>
-            <div className="text-white/75">PDF (&le; 3 MB) &bull; JPG / PNG / WebP</div>
-            <div className="text-white/75">Maks. 6 file per sesi analisa</div>
+          <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
+            <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs space-y-0.5">
+              <div className="font-bold text-white/95">Format Didukung</div>
+              <div className="text-white/75">PDF (&le; 3 MB) &bull; JPG / PNG / WebP</div>
+              <div className="text-white/75">Maks. 6 file per sesi analisa</div>
+            </div>
+            <a
+              href="https://obeemarketeamai.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs"
+              title="Buka platform agensi obeeMarketeam AI untuk penyusunan Brand Brain & Riset Value Proposition"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>Buka obeeMarketeam AI</span>
+            </a>
           </div>
         </div>
       </div>
@@ -765,11 +778,22 @@ export const WorksheetAnalyzerPanel: React.FC<WorksheetAnalyzerPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => exportWorksheetAnalysisPdf(activeRecord)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Unduh Rapor PDF</span>
                 </button>
+
+                <a
+                  href="https://obeemarketeamai.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  title="Tindak lanjuti hasil bedah tugas ini menjadi Brand Brain utuh di obeeMarketeam AI"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>Bangun Brand Brain (obeeMarketeam AI)</span>
+                </a>
               </div>
 
               {/* Document Summary */}

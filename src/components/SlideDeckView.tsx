@@ -2467,6 +2467,18 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
               </>
             )}
 
+            {/* Tautan cepat ke obeeMarketeam AI (Brand Brain & Marketing Engine) */}
+            <a
+              href="https://obeemarketeamai.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:bg-[#F28C28] hover:text-white transition-colors whitespace-nowrap shrink-0 shadow-xs"
+              title="Buka obeeMarketeam AI untuk demonstrasi langsung penyusunan Brand Brain & Value Proposition"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
+              <span>obeeMarketeam AI</span>
+            </a>
+
             {/* Unduh Presentasi PowerPoint (.pptx) */}
             <button
               type="button"
@@ -2588,10 +2600,21 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
               </div>
 
               <a
+                href="https://obeemarketeamai.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                title="Buka platform obeeMarketeam AI untuk demo live Brand Brain di hadapan peserta"
+              >
+                <ExternalLink className="w-4 h-4 text-[#F28C28] shrink-0" />
+                <span>obeeMarketeam AI</span>
+              </a>
+
+              <a
                 href={extendUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                className="px-4 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs whitespace-nowrap shrink-0"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span>Buka Jendela Proyektor Kedua (Extend HDMI)</span>

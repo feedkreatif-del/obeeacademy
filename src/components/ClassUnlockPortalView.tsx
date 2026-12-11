@@ -3424,10 +3424,20 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
             href={baseBursaUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Buka Halaman Publik</span>
+          </a>
+          <a
+            href="https://obeemarketeamai.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-xl bg-[#FFF7EC] border border-[#F28C28]/45 hover:bg-[#F28C28] hover:text-white text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            title="Buka platform obeeMarketeam AI untuk penyusunan Brand Brain peserta"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
+            <span>obeeMarketeam AI</span>
           </a>
           {onBackToPresenter && (
             <button
@@ -3860,18 +3870,30 @@ export const ClassUnlockPortalView: React.FC<ClassUnlockPortalViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-900">
               <div className="flex items-center gap-2 font-semibold">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Bank Database UMKM Aktif · Login sebagai {mentorEmail}</span>
               </div>
-              <button
-                type="button"
-                onClick={onLogoutMentorGoogle}
-                className="text-emerald-800 underline hover:text-emerald-950 cursor-pointer font-semibold"
-              >
-                Keluar Google Mentor
-              </button>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <a
+                  href="https://obeemarketeamai.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#1F3A5F] hover:bg-[#162a45] text-white font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  title="Buka obeeMarketeam AI untuk menyusun Brand Brain prospek UMKM dari database"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
+                  <span>Buka obeeMarketeam AI (Brand Brain)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={onLogoutMentorGoogle}
+                  className="text-emerald-800 underline hover:text-emerald-950 cursor-pointer font-semibold whitespace-nowrap shrink-0"
+                >
+                  Keluar Google Mentor
+                </button>
+              </div>
             </div>
           )}
 
