@@ -1300,6 +1300,11 @@ export function printSystemDocumentationGuide(params?: {
           <td><strong>Panduan Duplikasi & Replikasi Web Apps:</strong> Duplikasi di akun yang sama, migrasi ke akun Google lain via GitHub, setup Firebase, dan multi-ruangan.</td>
           <td>Implementasi</td>
         </tr>
+        <tr>
+          <td><strong>BAB 6</strong></td>
+          <td><strong>Panduan Promosi Instagram (Comment-to-DM & Follow Gate):</strong> Corong akses terbatas obeeAcademy, setup ManyChat, loop cek follower, dan naskah siap salin.</td>
+          <td>Pemasaran</td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -1693,6 +1698,87 @@ export function printSystemDocumentationGuide(params?: {
         Jika seminar diadakan di <strong>hari atau jam yang berbeda</strong>, Anda tidak perlu menduplikasi aplikasi! Cukup gunakan fitur <strong>Ekspor JSON</strong> di menu Editor Materi untuk menyimpan backup topik A. Saat topik B dimulai, muat materi B. Setelah seminar selesai, unduh rekap data peserta dengan tombol <strong>Unduh Rekap CSV</strong> di header atas, lalu bersihkan data untuk sesi berikutnya.
       </p>
     </div>
+
+  </div>
+
+  <!-- BAB 6 -->
+  <div class="page-break">
+    <h1 class="chapter-title">BAB 6 — PANDUAN PROMOSI INSTAGRAM (COMMENT-TO-DM &amp; FOLLOW GATE)</h1>
+
+    <h2 class="sub-title">6.1 Strategi "Akses Terbatas" yang Aman untuk obeeAcademy</h2>
+    <p>
+      Teknik Comment-to-DM dengan Follow Gate sangat efektif untuk menaikkan interaksi postingan, menjaring follower tertarget, dan mengarahkan prospek hangat ke corong publik obeeAcademy. <strong>Penting:</strong> Jangan pernah membagikan akses Host/Mentor atau tools internal agensi ke follower acak. Gunakan 3 pintu publik berikut:
+    </p>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 26%;">Jalur Akses Terbatas</th>
+          <th style="width: 18%;">URL Tujuan</th>
+          <th style="width: 56%;">Isi DM &amp; Tujuan Funnel</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Kit Gambar + Bursa Kelas</strong></td>
+          <td><code>?view=unlock</code></td>
+          <td>Komen <code>VALUE</code> &rarr; kirim 1 gambar Cheat Sheet/Poster di DM + tombol daftar/vote Bursa Kelas (otomatis kumpulkan WA, IG, nama usaha ke Bank Database UMKM).</td>
+        </tr>
+        <tr>
+          <td><strong>2. Preview Materi Terbatas</strong></td>
+          <td><code>?view=preview</code></td>
+          <td>Komen <code>PREVIEW</code> &rarr; tautan read-only untuk mengintip silabus dan contoh studi kasus sebelum mendaftar kelas berbayar.</td>
+        </tr>
+        <tr>
+          <td><strong>3. Proposal B2B / Instansi</strong></td>
+          <td><code>?view=profile</code></td>
+          <td>Komen <code>PROPOSAL</code> &rarr; kirim poster program + tautan Company Profile &amp; kontak WhatsApp admin untuk panitia kampus/HRD/komunitas.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <div class="callout-title">ATURAN META API: KENAPA HARUS ALUR 2-TAHAP?</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        Jangan menaruh gambar/link eksternal di pesan DM pertama. Gunakan tombol Quick Reply seperti <strong>[ Ambil Akses ]</strong> terlebih dahulu. Ketika user menekan tombol tersebut, otomatis tercatat balasan sehingga <strong>jendela DM 24 jam terbuka penuh</strong> dan bot aman menjalankan cek Follow Gate lalu mengirim gambar dan link tujuan.
+      </p>
+    </div>
+
+    <h2 class="sub-title">6.2 Langkah Teknis Setup dari Awal (ManyChat + Instagram)</h2>
+    <div class="step-card">
+      <div class="step-header"><span class="step-num">Tahap 1</span> Syarat Wajib di Pengaturan Instagram (Sering Terlewat)</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        1) Ubah IG ke <strong>Akun Profesional</strong> (Kreator/Bisnis). 2) Tautkan ke <strong>Facebook Page</strong> via Pusat Akun Meta. 3) Buka Pengaturan IG &rarr; Pesan dan balasan cerita &rarr; Kontrol pesan &rarr; Alat yang terhubung &rarr; aktifkan <strong>Izinkan akses ke pesan (Allow access to messages)</strong>.
+      </p>
+    </div>
+    <div class="step-card">
+      <div class="step-header"><span class="step-num">Tahap 2</span> Hubungkan ke ManyChat &amp; Pahami Paket</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        Buka <code>manychat.com</code> &rarr; pilih Instagram &rarr; login Facebook terkait &amp; izinkan semua akses. <em>Catatan:</em> Paket Free sudah bisa Komen &rarr; DM &rarr; Kirim Gambar &amp; Link. Fitur validasi otomatis <strong>Follow Gate</strong> membutuhkan paket Pro (pada paket Free gunakan soft-gate tombol "Udah follow").
+      </p>
+    </div>
+    <div class="step-card">
+      <div class="step-header"><span class="step-num">Tahap 3</span> Susun 4 Blok Automation Flow</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        <strong>1. Trigger (Post/Reel Comments):</strong> Tentukan kata kunci (misal <code>VALUE</code>) + aktifkan 3–5 variasi balasan komentar publik acak.<br/>
+        <strong>2. DM 1 (Pembuka):</strong> Sapa pakai <code>First Name</code> + tombol Quick Reply <strong>[ Ambil Akses ]</strong>.<br/>
+        <strong>3. Condition (Follows IG = Yes):</strong> Cabang NO kirim pengingat follow + tombol <strong>[ Udah follow ]</strong>, lalu tarik garis kembali ke blok Condition yang sama (membentuk loop anti-bohong).<br/>
+        <strong>4. DM Final (Cabang YES):</strong> Klik <strong>+ Image</strong> untuk upload gambar JPG/PNG, tambah teks penutup + tombol URL <strong>Open Website</strong> ke <code>?view=unlock</code>.
+      </p>
+    </div>
+    <div class="step-card">
+      <div class="step-header"><span class="step-num">Tahap 4</span> Uji Coba Pakai Akun Kedua</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        Aktifkan <strong>Set Live</strong> lalu tes komentar menggunakan akun IG kedua/teman (bukan akun admin). Uji kondisi belum follow (harus tertahan di tombol "Udah follow") lalu follow dan klik ulang (gambar &amp; link langsung terkirim).
+      </p>
+    </div>
+
+    <h2 class="sub-title">6.3 Naskah Template Siap Pakai</h2>
+    <ul>
+      <li><strong>Caption / Akhir Reels:</strong> <em>"Mau Cheat Sheet Audit Value Proposition + akses terbatas kelas perdana obeeAcademy? Komen VALUE di bawah, nanti langsung aku kirim ke DM!"</em></li>
+      <li><strong>DM 1 (Tombol: Ambil Akses):</strong> <em>"Halo {First Name}! Makasih udah komen VALUE. Ini paket akses terbatas obeeAcademy: Infografis Audit Value Proposition + prioritas kuota Bursa Kelas UMKM. Klik tombol di bawah untuk ambil ya."</em></li>
+      <li><strong>DM Follow Gate (Cabang NO, Tombol: Udah follow):</strong> <em>"Akses terbatas ini khusus followers @akun_kamu. Follow dulu, terus klik Udah follow di bawah ya."</em></li>
+      <li><strong>DM Final (Cabang YES + Gambar + Link ?view=unlock):</strong> <em>"Makasih udah follow! Ini Cheat Sheet-nya ya. Untuk ikut voting jadwal &amp; amankan kuota kelas perdana obeeAcademy, langsung buka portalnya di bawah."</em></li>
+    </ul>
 
     <!-- Sign-off & Document Control -->
     <div class="avoid-break" style="margin-top: 24px; padding-top: 12px; border-top: 1.5px solid #1F3A5F;">

@@ -21,6 +21,10 @@ import {
   Code2,
   Sliders,
   Tv,
+  Send,
+  UserCheck,
+  Image as ImageIcon,
+  Check,
 } from 'lucide-react';
 import { BrandThemeConfig } from '../types';
 import { printSystemDocumentationGuide } from '../utils/handoutExport';
@@ -40,12 +44,19 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
   organizerName,
   brandTheme,
 }) => {
-  const [activeChapter, setActiveChapter] = useState<'all' | '1' | '2' | '3' | '4' | '5'>('all');
+  const [activeChapter, setActiveChapter] = useState<'all' | '1' | '2' | '3' | '4' | '5' | '6'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPrinting, setIsPrinting] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleCopySnippet = (key: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
 
   const handlePrintPdf = () => {
     setIsPrinting(true);
@@ -178,6 +189,16 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
               }`}
             >
               Bab 5: Duplikasi App
+            </button>
+            <button
+              onClick={() => setActiveChapter('6')}
+              className={`px-3 py-1.5 rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                activeChapter === '6'
+                  ? 'bg-emerald-700 text-white font-bold shadow-xs'
+                  : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+              }`}
+            >
+              Bab 6: Promosi IG (DM)
             </button>
           </div>
 
@@ -775,6 +796,185 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
                   <p>
                     Jika seminar Anda diadakan di hari atau sesi yang berbeda, Anda <strong>tidak perlu membuat duplikasi aplikasi baru</strong>! Cukup gunakan fitur <strong>Ekspor Cadangan JSON</strong> di menu Editor Materi untuk menyimpan topik A. Saat topik B dimulai, muat berkas JSON topik B. Begitu seminar selesai, unduh hasil jawaban peserta dengan tombol <strong>Unduh Rekap CSV</strong> di navigasi atas.
                   </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* BAB 6: Panduan Promosi Instagram (Comment-to-DM & Follow Gate) */}
+          {(activeChapter === 'all' || activeChapter === '6') && matchesSearch('instagram ig dm manychat follow gate komentar otomatis promosi akses terbatas obeeacademy naskah template') && (
+            <section className="bg-white rounded-2xl border border-emerald-300 p-5 sm:p-7 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-200">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                    6
+                  </span>
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-bold text-[#1F3A5F]">
+                      Panduan Promosi Instagram: Comment-to-DM & Follow Gate
+                    </h3>
+                    <p className="text-xs text-[#1F3A5F]/65">
+                      SOP membangun corong follower tertarget dengan kirim gambar + akses terbatas obeeAcademy otomatis ke DM.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="/assets/aistudio/Panduan-Instagram-Comment-to-DM-obeeAcademy.pdf"
+                  download="Panduan-Instagram-Comment-to-DM-obeeAcademy.pdf"
+                  className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs shrink-0 self-start sm:self-auto transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh PDF Khusus Bab 6</span>
+                </a>
+              </div>
+
+              {/* A. Strategi Akses Terbatas */}
+              <div className="space-y-2.5">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4" />
+                  <span>A. Strategi &quot;Akses Terbatas&quot; yang Aman untuk obeeAcademy</span>
+                </h4>
+                <p className="text-xs text-[#1F3A5F]/80">
+                  Jangan pernah membagikan akses panel host/mentor atau tools internal agensi ke follower acak. Gunakan 3 pintu publik di bawah ini sebagai hadiah di akhir alur DM:
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
+                    <div className="font-bold text-[#1F3A5F]">1. Kit Gambar + Bursa Kelas</div>
+                    <div className="text-[11px] font-mono text-emerald-800">?view=unlock</div>
+                    <p className="text-slate-600">
+                      Follower komen <code>VALUE</code> &rarr; dapat 1 gambar Cheat Sheet/Poster di DM + tombol voting/daftar Bursa Kelas (otomatis mengisi Bank Database UMKM: WA, IG, nama usaha).
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
+                    <div className="font-bold text-[#1F3A5F]">2. Preview Materi Terbatas</div>
+                    <div className="text-[11px] font-mono text-emerald-800">?view=preview</div>
+                    <p className="text-slate-600">
+                      Follower komen <code>PREVIEW</code> &rarr; dapat tautan read-only untuk mengintip silabus &amp; contoh studi kasus obeeAcademy sebelum mendaftar kelas berbayar.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
+                    <div className="font-bold text-[#1F3A5F]">3. Jalur B2B / Kampus / HRD</div>
+                    <div className="text-[11px] font-mono text-emerald-800">?view=profile</div>
+                    <p className="text-slate-600">
+                      Panitia/komunitas komen <code>PROPOSAL</code> &rarr; DM mengirim poster ringkas program + tautan Company Profile &amp; kontak WhatsApp admin.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* B. Kenapa Harus 2 Tahap */}
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1">
+                <div className="font-bold text-[#1F3A5F] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#F28C28]" />
+                  <span>B. Aturan Penting Meta API: Jangan Taruh Link/Gambar di Pesan DM Pertama!</span>
+                </div>
+                <p>
+                  Di pesan pembuka, gunakan tombol Quick Reply seperti <strong>[ Ambil Akses ]</strong> terlebih dahulu tanpa link eksternal. Saat user menekan tombol tersebut, otomatis tercatat user membalas pesan sehingga <strong>jendela DM 24 jam terbuka penuh</strong>. Barulah setelah itu bot aman menjalankan pengecekan <em>Follow Gate</em> lalu mengirim gambar dan link tujuan.
+                </p>
+              </div>
+
+              {/* C. Checklist Teknis & Langkah Setup */}
+              <div className="space-y-3 text-xs text-[#1F3A5F]/85">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-[#1F3A5F] flex items-center gap-1.5">
+                  <Send className="w-4 h-4 text-[#F28C28]" />
+                  <span>C. Langkah Teknis Setup dari Awal hingga Siap Tayang (ManyChat)</span>
+                </h4>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div className="font-bold text-[#1F3A5F]">Tahap 1: Syarat Wajib di Aplikasi Instagram (Sering Lupa!)</div>
+                    <ol className="list-decimal pl-4 space-y-1 text-slate-700">
+                      <li>Ubah akun IG menjadi <strong>Akun Profesional</strong> (Kreator atau Bisnis).</li>
+                      <li>Tautkan IG ke <strong>Halaman Facebook (Facebook Page)</strong> via Pusat Akun Meta.</li>
+                      <li>Buka IG &rarr; <strong>Pengaturan &amp; Aktivitas</strong> &rarr; <strong>Pesan dan balasan cerita</strong> &rarr; <strong>Kontrol pesan</strong> &rarr; <strong>Alat yang terhubung</strong> &rarr; aktifkan <strong>Izinkan akses ke pesan (Allow access to messages)</strong>.</li>
+                    </ol>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div className="font-bold text-[#1F3A5F]">Tahap 2: Hubungkan ke ManyChat</div>
+                    <ol className="list-decimal pl-4 space-y-1 text-slate-700">
+                      <li>Buka <code>manychat.com</code> &rarr; daftar &rarr; pilih channel <strong>Instagram</strong>.</li>
+                      <li>Login dengan akun <strong>Facebook</strong> yang tertaut ke Page IG Anda dan centang semua izin.</li>
+                      <li><em>Catatan paket:</em> Paket Free sudah bisa Komen &rarr; DM &rarr; Kirim Gambar &amp; Link. Fitur <strong>Follow Gate otomatis</strong> (cek user sudah follow) membutuhkan paket <strong>Pro</strong>. Jika pakai Free, gunakan soft-gate tombol <em>&quot;Udah follow&quot;</em> langsung ke pengiriman.</li>
+                    </ol>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 md:col-span-2">
+                    <div className="font-bold text-[#1F3A5F]">Tahap 3: Susun 4 Blok Automation Flow</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-slate-700">
+                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <strong className="text-[#1F3A5F] block">1. Trigger: User comments on Post or Reel</strong>
+                        Pilih postingan tertentu / semua postingan. Isi kata kunci (misal: <code>VALUE</code>, <code>KELAS</code>). Aktifkan <em>Public auto-reply in comments</em> dengan 3–5 variasi balasan acak (contoh: &quot;Cek DM ya Kak!&quot;).
+                      </div>
+                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <strong className="text-[#1F3A5F] block">2. DM 1: Pesan Pembuka Aman</strong>
+                        Sapa pakai variabel <code>First Name</code> + jelaskan singkat benefit akses terbatas, lalu pasang 1 tombol Quick Reply: <strong>[ Ambil Akses ]</strong>.
+                      </div>
+                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <strong className="text-[#1F3A5F] block">3. Condition: Follows IG Business (Follow Gate Loop)</strong>
+                        Hubungkan <strong>[ Ambil Akses ]</strong> ke blok Condition <code>Follows IG = Yes</code>. Cabang <strong>NO</strong> kirim pengingat + tombol <strong>[ Udah follow ]</strong>, lalu <strong>tarik garis balik ke blok Condition yang sama</strong> agar terus me-loop jika belum follow.
+                      </div>
+                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <strong className="text-[#1F3A5F] block">4. DM Final (Cabang YES): Gambar + Link Button</strong>
+                        Klik <strong>+ Image</strong> untuk upload gambar JPG/PNG (poster/cheat sheet), tambahkan teks pengantar singkat, dan pasang tombol URL <strong>Open Website</strong> menuju <code>?view=unlock</code> atau <code>?view=preview</code>.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start gap-2">
+                  <ImageIcon className="w-4 h-4 text-[#1F3A5F] shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Tahap 4 — Wajib Uji Coba Pakai Akun Kedua:</strong> Klik <strong>Set Live</strong>, lalu tes komentar memakai <strong>akun IG lain / teman</strong> (jangan akun admin sendiri). Pastikan saat belum follow tertahan di tombol <em>&quot;Udah follow&quot;</em>, dan begitu follow lalu klik tombol tersebut gambar + link langsung terkirim.
+                  </div>
+                </div>
+              </div>
+
+              {/* D. Template Copywriting Siap Salin */}
+              <div className="space-y-2.5 pt-2 border-t border-slate-200">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-[#F28C28]">
+                  D. Naskah &amp; Template DM Siap Salin (Tinggal Paste ke ManyChat)
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {[
+                    {
+                      id: 'cta',
+                      title: '1. CTA di Caption / Akhir Reels',
+                      text: 'Mau Cheat Sheet Audit Value Proposition + akses terbatas kelas perdana obeeAcademy? Komen "VALUE" di bawah, nanti langsung aku kirim ke DM!',
+                    },
+                    {
+                      id: 'dm1',
+                      title: '2. DM Pembuka (Pasang tombol Quick Reply: Ambil Akses)',
+                      text: 'Halo {First Name}! 👋 Makasih udah komen "VALUE". Ini paket akses terbatas obeeAcademy: Infografis Audit Value Proposition + prioritas kuota Bursa Kelas UMKM. Klik tombol di bawah untuk ambil ya 👇',
+                    },
+                    {
+                      id: 'gate',
+                      title: '3. DM Follow Gate — Cabang NO (Tombol: Udah follow)',
+                      text: 'Akses terbatas ini khusus followers @akun_kamu 🙏 Follow dulu, terus klik "Udah follow" di bawah ya.',
+                    },
+                    {
+                      id: 'final',
+                      title: '4. DM Final — Cabang YES (Upload Gambar + Tombol URL ?view=unlock)',
+                      text: 'Makasih udah follow! ✨ Ini Cheat Sheet-nya ya. Untuk ikut voting jadwal & amankan kuota kelas perdana obeeAcademy, langsung buka portalnya di bawah 👇',
+                    },
+                  ].map((tpl) => (
+                    <div key={tpl.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-[#1F3A5F] mb-1">{tpl.title}</div>
+                        <p className="text-slate-700 whitespace-pre-line font-mono text-[11px] bg-white p-2 rounded-lg border border-slate-200">
+                          {tpl.text}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySnippet(tpl.id, tpl.text)}
+                        className="self-end px-2.5 py-1 rounded-lg bg-[#1F3A5F] hover:bg-[#152740] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        {copiedKey === tpl.id ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedKey === tpl.id ? 'Tersalin!' : 'Salin Teks'}</span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             </section>

@@ -30,6 +30,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   MessageSquare,
   BarChart3,
   CheckCircle2,
@@ -289,6 +290,26 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [copiedDrawerLink, setCopiedDrawerLink] = useState(false);
+  const [openToolbarMenu, setOpenToolbarMenu] = useState<'none' | 'export' | 'tools'>('none');
+  const toolbarMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (openToolbarMenu === 'none') return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (toolbarMenuRef.current && !toolbarMenuRef.current.contains(e.target as Node)) {
+        setOpenToolbarMenu('none');
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenToolbarMenu('none');
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [openToolbarMenu]);
 
   // Custom Speaker Notes per slide (persisted in localStorage)
   const [customNotesMap, setCustomNotesMap] = useState<Record<number, string>>(() => {
@@ -1757,32 +1778,38 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                 </>
               )}
 
-              {/* Always-locked Prev / Next Stepper inside the Bottom Brand Strip */}
-              <div className="flex items-center gap-1 bg-black/20 rounded-lg p-0.5">
-                <button
-                  onClick={handleStepPrev}
-                  disabled={safeSlideIndex === 0 && revealedStep === 0}
-                  className="px-2 py-1 rounded hover:bg-black/20 disabled:opacity-40 cursor-pointer flex items-center gap-0.5 text-xs font-bold"
-                  title="Poin / Slide Sebelumnya (←)"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Mundur</span>
-                </button>
-                <span className="font-mono px-2 tabular-nums text-xs font-bold">
+              {/* Show Prev / Next Stepper inside Orange Bar only in Fullscreen (when top/bottom controls are hidden); otherwise show clean tabular page indicator */}
+              {isFullscreen ? (
+                <div className="flex items-center gap-1 bg-black/20 rounded-lg p-0.5">
+                  <button
+                    onClick={handleStepPrev}
+                    disabled={safeSlideIndex === 0 && revealedStep === 0}
+                    className="px-2 py-1 rounded hover:bg-black/20 disabled:opacity-40 cursor-pointer flex items-center gap-0.5 text-xs font-bold"
+                    title="Poin / Slide Sebelumnya (←)"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Mundur</span>
+                  </button>
+                  <span className="font-mono px-2 tabular-nums text-xs font-bold">
+                    Slide {slide.pageNumber} / {totalSlides}
+                  </span>
+                  <button
+                    onClick={handleStepNext}
+                    disabled={safeSlideIndex === totalSlides - 1 && revealedStep >= maxSteps}
+                    className="px-2 py-1 rounded bg-[#1F3A5F] hover:bg-[#162944] disabled:opacity-40 cursor-pointer flex items-center gap-0.5 text-xs font-bold"
+                    title="Poin / Slide Berikutnya (→)"
+                  >
+                    <span className="hidden sm:inline">
+                      {stepByStepEnabled && revealedStep < maxSteps ? 'Poin' : 'Maju'}
+                    </span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <span className="font-mono px-2.5 py-1 rounded-md bg-black/15 tabular-nums text-xs font-bold">
                   Slide {slide.pageNumber} / {totalSlides}
                 </span>
-                <button
-                  onClick={handleStepNext}
-                  disabled={safeSlideIndex === totalSlides - 1 && revealedStep >= maxSteps}
-                  className="px-2 py-1 rounded bg-[#1F3A5F] hover:bg-[#162944] disabled:opacity-40 cursor-pointer flex items-center gap-0.5 text-xs font-bold"
-                  title="Poin / Slide Berikutnya (→)"
-                >
-                  <span className="hidden sm:inline">
-                    {stepByStepEnabled && revealedStep < maxSteps ? 'Poin' : 'Maju'}
-                  </span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              )}
 
               {isFullscreen && (
                 <button
@@ -2280,281 +2307,105 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
   }
 
   return (
-    <div className={isFullscreen ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}>
-      {/* Slide Controller Strip (Hidden when in Fullscreen Mode) */}
+    <div className={isFullscreen ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4'}>
+      {/* Slide Controller Strip (Compact 2-Row Grouped Layout, Hidden when in Fullscreen Mode) */}
       {!isFullscreen && (
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6 bg-white border border-[#1F3A5F]/15 rounded-xl px-4 sm:px-5 py-3.5 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-xs font-semibold text-[#1F3A5F]/70 tabular-nums">
-              Slide {slide.pageNumber} / {totalSlides}
-            </span>
-            <span aria-hidden="true" className="text-[#1F3A5F]/30">·</span>
-
-            {/* Toggle PPT Step-by-Step Animation */}
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSlideState({
-                  stepByStepEnabled: !stepByStepEnabled,
-                  activeSlideStep: !stepByStepEnabled ? 0 : maxSteps,
-                })
-              }
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                stepByStepEnabled
-                  ? 'bg-[#1F3A5F] text-white'
-                  : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#1F3A5F]/20'
-              }`}
-              title="Munculkan poin materi satu per satu seperti animasi PowerPoint"
-            >
-              <Layers className="w-3.5 h-3.5 text-[#F28C28]" />
-              <span>Animasi Poin PPT: {stepByStepEnabled ? 'ON' : 'OFF'}</span>
-            </button>
-
-            {stepByStepEnabled && maxSteps > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold text-[#2A9D8F] tabular-nums">
-                  Poin {revealedStep} / {maxSteps}
-                </span>
-                {revealedStep < maxSteps && (
-                  <button
-                    type="button"
-                    onClick={handleRevealAllCurrentSlide}
-                    className="text-xs font-semibold text-[#1F3A5F]/70 hover:text-[#1F3A5F] underline cursor-pointer"
-                  >
-                    Buka Semua
-                  </button>
-                )}
-              </div>
-            )}
-
-            <span aria-hidden="true" className="text-[#1F3A5F]/30 hidden sm:inline">·</span>
-
-            {/* Slide Transition Effect Selector */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="font-semibold text-[#1F3A5F]/70">Transisi:</span>
-              <select
-                value={transitionStyle}
-                onChange={(e) =>
-                  onUpdateSlideState({ transitionStyle: e.target.value as SlideTransitionStyle })
-                }
-                className="rounded-lg border border-[#1F3A5F]/20 bg-[#FFF7EC] px-2.5 py-1 text-xs font-bold text-[#1F3A5F] cursor-pointer"
-              >
-                <option value="slide">Geser Halus (Slide)</option>
-                <option value="zoom">Dimensi (Zoom Smooth)</option>
-                <option value="fade">Pudar Lembut (Fade)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Toggle Dual-Screen Presenter Mode (PowerPoint Extend View) */}
-            <button
-              type="button"
-              onClick={() => setPresenterDualMode(!presenterDualMode)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                presenterDualMode
-                  ? 'bg-[#2A9D8F] text-white'
-                  : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#2A9D8F]/40 hover:bg-[#2A9D8F] hover:text-white'
-              }`}
-              title="Buka Meja Presenter 2 Layar seperti PowerPoint Extend"
-            >
-              <Monitor className="w-3.5 h-3.5" />
-              <span>{presenterDualMode ? 'Tutup Mode Presenter' : 'Mode Extend 2 Layar (PPT)'}</span>
-            </button>
-
-            {/* Open 2nd Screen Clean Audience Window */}
-            <a
-              href={extendUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#1F3A5F] text-white hover:bg-[#162944] transition-colors whitespace-nowrap"
-              title="Buka jendela khusus Layar Proyektor Bersih untuk digeser (drag) ke monitor/proyektor kedua"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#F28C28]" />
-              <span>Layar ke-2 (Proyektor)</span>
-            </a>
-
-            {/* Open Papan Tulis / Flipchart Canvas */}
-            <button
-              type="button"
-              onClick={() => setIsFlipchartOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#2A9D8F] text-white hover:bg-[#218276] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-              title="Buka Papan Tulis / Flipchart lokal untuk menulis simulasi hitungan di Laptop atau Tab (tidak tampil di HP peserta)"
-            >
-              <PenTool className="w-3.5 h-3.5" />
-              <span>Papan Tulis</span>
-            </button>
-
-            {/* Open QR Code for Presenter's Smartphone Remote Clicker */}
-            <button
-              type="button"
-              onClick={() => setShowRemoteQrModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:bg-[#F28C28] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-              title="Scan QR untuk menjadikan HP Anda sebagai Pointer Panggung"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>QR Remote HP</span>
-            </button>
-
-            {/* Cetak / Simpan PDF Seluruh Slide Materi */}
-            <button
-              type="button"
-              onClick={() =>
-                printSlideDeckHandout({
-                  slides,
-                  seminarTitle,
-                  organizerName,
-                  brandTheme,
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#FFF7EC] text-[#1F3A5F] border border-[#1F3A5F]/20 hover:bg-[#1F3A5F] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-              title="Cetak atau Simpan Seluruh Slide Materi ke PDF (A4 Landscape)"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#2A9D8F]" />
-              <span>PDF Slide</span>
-            </button>
-
-            {/* Unduh Modul Pendalaman Materi Khusus Pemateri (.pdf) */}
-            <button
-              type="button"
-              onClick={() =>
-                exportFacilitatorDeepDivePdf({
-                  seminarTitle,
-                  organizerName,
-                  slides,
-                  questions,
-                  polls,
-                  brandTheme,
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#1F3A5F] text-white hover:bg-[#162a45] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-              title="Unduh Modul Pendalaman Materi Khusus Pemateri (.pdf) berisi konsep, hitung-hitungan simulasi, teknik jawab pertanyaan sulit, & skrip tiap slide"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#F28C28]" />
-              <span>PDF Pendalaman</span>
-            </button>
-
-            {isVpSesi1Curriculum && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleToggleDrawer('casestudy')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs ${
-                    activeSlideDrawer === 'casestudy'
-                      ? 'bg-[#F28C28] text-white'
-                      : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:bg-[#F28C28] hover:text-white'
-                  }`}
-                  title="Tampilkan contoh artikel studi kasus Value Proposition Garvinoes di kelas (tersinkron ke proyektor)"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Studi Kasus Garvinoes</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportGarvinoesCaseStudyPdf({
-                      seminarTitle,
-                      organizerName,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#2A9D8F] text-white hover:bg-[#218276] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-                  title="Unduh file PDF contoh artikel studi kasus Value Proposition Garvinoes"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>PDF Studi Kasus</span>
-                </button>
-              </>
-            )}
-
-            {/* Tautan cepat ke obeeMarketeam AI & Packaging Toolkit */}
-            <a
-              href="https://obeemarketeamai.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/50 hover:bg-[#F28C28] hover:text-white transition-colors whitespace-nowrap shrink-0 shadow-xs"
-              title="Buka obeeMarketeam AI untuk demonstrasi langsung penyusunan Brand Brain & Value Proposition"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-              <span>obeeMarketeam AI</span>
-            </a>
-
-            <a
-              href="https://visual-moodboard.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#EEF7F6] text-[#1F3A5F] border border-[#2A9D8F]/45 hover:bg-[#2A9D8F] hover:text-white transition-colors whitespace-nowrap shrink-0 shadow-xs"
-              title="Buka obeecreatives — Logo & Packaging Toolkit untuk demonstrasi visual, moodboard, & kemasan"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#2A9D8F] shrink-0" />
-              <span>Packaging Toolkit</span>
-            </a>
-
-            {/* Unduh Presentasi PowerPoint (.pptx) */}
-            <button
-              type="button"
-              onClick={async () => {
-                await exportCurriculumToPowerPoint({
-                  seminarTitle,
-                  organizerName,
-                  slides,
-                  questions,
-                  brandTheme,
-                  fileName: seminarTitle,
-                });
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#E76F51] text-white hover:bg-[#D45A3D] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-              title="Unduh seluruh materi dalam format presentasi Microsoft PowerPoint (.pptx) lengkap dengan catatan pemateri"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Unduh PPTX</span>
-            </button>
-
-            {/* Saklar Bagikan Slide ke HP Peserta */}
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSlideState({
-                  allowParticipantSlideAccess: !allowParticipantSlideAccess,
-                })
-              }
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                allowParticipantSlideAccess
-                  ? 'bg-[#2A9D8F] text-white'
-                  : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#2A9D8F]/40 hover:bg-[#2A9D8F]/10'
-              }`}
-              title="Izinkan peserta membaca & mengunduh PDF seluruh slide materi secara mandiri dari HP mereka"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>
-                {allowParticipantSlideAccess ? 'Slide di HP Peserta: BUKA' : 'Bagikan Slide ke HP'}
+        <div
+          ref={toolbarMenuRef}
+          className="mb-4 bg-white border border-[#1F3A5F]/15 rounded-xl px-4 py-2.5 shadow-xs space-y-2.5"
+        >
+          {/* Row 1: Slide Playback Info (Left) + Primary Stage Stepper & Fullscreen (Right) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1F3A5F]/10">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-mono text-xs font-bold text-[#1F3A5F] tabular-nums">
+                Slide {slide.pageNumber} / {totalSlides}
               </span>
-            </button>
+              <span aria-hidden="true" className="text-[#1F3A5F]/25">·</span>
 
-            {!presenterDualMode && (
+              {/* Toggle PPT Step-by-Step Animation */}
               <button
-                onClick={toggleFullscreen}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#1F3A5F]/10 text-[#1F3A5F] hover:bg-[#1F3A5F]/20 transition-colors cursor-pointer whitespace-nowrap"
-                title="Tampilkan Slide Layar Penuh di Layar Ini (Tekan F)"
+                type="button"
+                onClick={() =>
+                  onUpdateSlideState({
+                    stepByStepEnabled: !stepByStepEnabled,
+                    activeSlideStep: !stepByStepEnabled ? 0 : maxSteps,
+                  })
+                }
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  stepByStepEnabled
+                    ? 'bg-[#1F3A5F] text-white'
+                    : 'bg-slate-50 text-[#1F3A5F] border border-[#1F3A5F]/20 hover:bg-slate-100'
+                }`}
+                title="Munculkan poin materi satu per satu seperti animasi PowerPoint"
               >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Fullscreen</span>
+                <Layers className="w-3.5 h-3.5 text-[#F28C28]" />
+                <span>Animasi Poin: {stepByStepEnabled ? 'ON' : 'OFF'}</span>
               </button>
-            )}
 
-            <div className="flex items-center gap-1.5">
+              {stepByStepEnabled && maxSteps > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold text-[#2A9D8F] tabular-nums">
+                    Poin {revealedStep} / {maxSteps}
+                  </span>
+                  {revealedStep < maxSteps && (
+                    <button
+                      type="button"
+                      onClick={handleRevealAllCurrentSlide}
+                      className="text-xs font-semibold text-[#1F3A5F]/70 hover:text-[#1F3A5F] underline cursor-pointer"
+                    >
+                      Buka Semua
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <span aria-hidden="true" className="text-[#1F3A5F]/25 hidden sm:inline">·</span>
+
+              {/* Slide Transition Effect Selector */}
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="font-semibold text-[#1F3A5F]/70">Transisi:</span>
+                <select
+                  value={transitionStyle}
+                  onChange={(e) =>
+                    onUpdateSlideState({ transitionStyle: e.target.value as SlideTransitionStyle })
+                  }
+                  className="rounded-lg border border-[#1F3A5F]/20 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#1F3A5F] cursor-pointer"
+                >
+                  <option value="slide">Geser Halus (Slide)</option>
+                  <option value="zoom">Dimensi (Zoom Smooth)</option>
+                  <option value="fade">Pudar Lembut (Fade)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Always-Right Primary Presentation Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!presenterDualMode && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-[#1F3A5F] hover:bg-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                  title="Tampilkan Slide Layar Penuh di Layar Ini (Tekan F)"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Fullscreen</span>
+                </button>
+              )}
+
               <button
+                type="button"
                 onClick={handleStepPrev}
                 disabled={safeSlideIndex === 0 && revealedStep === 0}
-                className="p-2 rounded-lg border border-[#1F3A5F]/20 text-[#1F3A5F] hover:bg-[#1F3A5F]/5 disabled:opacity-40 cursor-pointer"
+                className="p-1.5 rounded-lg border border-[#1F3A5F]/20 text-[#1F3A5F] hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                 title="Poin / Slide Sebelumnya (←)"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={handleStepNext}
                 disabled={safeSlideIndex === totalSlides - 1 && revealedStep >= maxSteps}
-                className="px-3 py-2 rounded-lg bg-[#F28C28] text-white font-bold text-xs hover:bg-[#d97719] disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#F28C28] text-white font-bold text-xs hover:bg-[#d97719] disabled:opacity-40 flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
                 title="Munculkan Poin Berikutnya / Slide Berikutnya (→ atau Spasi)"
               >
                 <span>
@@ -2564,6 +2415,247 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                 </span>
                 <ChevronRight className="w-4 h-4" />
               </button>
+            </div>
+          </div>
+
+          {/* Row 2: Live Stage Actions (Left) + Grouped Utility Dropdowns (Right) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Group 1: Live Presentation & Teaching Controls */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPresenterDualMode(!presenterDualMode)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  presenterDualMode
+                    ? 'bg-[#2A9D8F] text-white'
+                    : 'bg-slate-50 text-[#1F3A5F] border border-[#1F3A5F]/15 hover:bg-slate-100'
+                }`}
+                title="Buka Meja Presenter 2 Layar seperti PowerPoint Extend"
+              >
+                <Monitor className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                <span>{presenterDualMode ? 'Tutup Mode Presenter' : 'Mode Extend 2 Layar (PPT)'}</span>
+              </button>
+
+              <a
+                href={extendUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1F3A5F] text-white hover:bg-[#162944] transition-colors whitespace-nowrap"
+                title="Buka jendela khusus Layar Proyektor Bersih untuk digeser (drag) ke monitor/proyektor kedua"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#F28C28]" />
+                <span>Layar ke-2 (Proyektor)</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setIsFlipchartOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#2A9D8F] text-white hover:bg-[#218276] transition-colors cursor-pointer whitespace-nowrap"
+                title="Buka Papan Tulis / Flipchart lokal untuk menulis simulasi hitungan di Laptop atau Tab"
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>Papan Tulis</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowRemoteQrModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-[#1F3A5F] border border-[#1F3A5F]/15 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+                title="Scan QR untuk menjadikan HP Anda sebagai Pointer Panggung"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#F28C28]" />
+                <span>QR Remote HP</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSlideState({
+                    allowParticipantSlideAccess: !allowParticipantSlideAccess,
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  allowParticipantSlideAccess
+                    ? 'bg-[#2A9D8F] text-white'
+                    : 'bg-slate-50 text-[#1F3A5F] border border-[#1F3A5F]/15 hover:bg-slate-100'
+                }`}
+                title="Izinkan peserta membaca & mengunduh PDF seluruh slide materi secara mandiri dari HP mereka"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>
+                  {allowParticipantSlideAccess ? 'Slide di HP Peserta: BUKA' : 'Bagikan Slide ke HP'}
+                </span>
+              </button>
+            </div>
+
+            {/* Group 2: Compact Grouped Menus (Alat Demo & Kasus + Unduh & Cetak) */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Dropdown 1: Alat Demo & Studi Kasus */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenToolbarMenu(openToolbarMenu === 'tools' ? 'none' : 'tools')}
+                  aria-expanded={openToolbarMenu === 'tools'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    openToolbarMenu === 'tools' || activeSlideDrawer === 'casestudy'
+                      ? 'bg-[#FFF7EC] text-[#1F3A5F] border-[#F28C28]'
+                      : 'bg-slate-50 text-[#1F3A5F] border-[#1F3A5F]/15 hover:bg-slate-100'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                  <span>Alat Demo &amp; Kasus</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openToolbarMenu === 'tools' ? 'rotate-180' : ''}`} />
+                </button>
+
+                {openToolbarMenu === 'tools' && (
+                  <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
+                    {isVpSesi1Curriculum && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleDrawer('casestudy');
+                          setOpenToolbarMenu('none');
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-[#FFF7EC] flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <BookOpen className="w-3.5 h-3.5 text-[#F28C28]" />
+                          <span>Studi Kasus Garvinoes (Layar)</span>
+                        </span>
+                        {activeSlideDrawer === 'casestudy' && (
+                          <span className="text-[10px] font-bold text-[#F28C28]">Aktif</span>
+                        )}
+                      </button>
+                    )}
+
+                    <a
+                      href="https://obeemarketeamai.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setOpenToolbarMenu('none')}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-[#FFF7EC] flex items-center justify-between gap-2"
+                      title="Buka obeeMarketeam AI untuk demonstrasi langsung penyusunan Brand Brain & Value Proposition"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ExternalLink className="w-3.5 h-3.5 text-[#F28C28]" />
+                        <span>obeeMarketeam AI</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">Tab baru</span>
+                    </a>
+
+                    <a
+                      href="https://visual-moodboard.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setOpenToolbarMenu('none')}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-[#EEF7F6] flex items-center justify-between gap-2"
+                      title="Buka obeecreatives — Logo & Packaging Toolkit untuk demonstrasi visual, moodboard, & kemasan"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ExternalLink className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                        <span>Packaging Toolkit</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">Tab baru</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              {/* Dropdown 2: Unduh & Cetak */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenToolbarMenu(openToolbarMenu === 'export' ? 'none' : 'export')}
+                  aria-expanded={openToolbarMenu === 'export'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    openToolbarMenu === 'export'
+                      ? 'bg-[#1F3A5F] text-white border-[#1F3A5F]'
+                      : 'bg-slate-50 text-[#1F3A5F] border-[#1F3A5F]/15 hover:bg-slate-100'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5 text-[#E76F51]" />
+                  <span>Unduh &amp; Cetak</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openToolbarMenu === 'export' ? 'rotate-180' : ''}`} />
+                </button>
+
+                {openToolbarMenu === 'export' && (
+                  <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenToolbarMenu('none');
+                        printSlideDeckHandout({
+                          slides,
+                          seminarTitle,
+                          organizerName,
+                          brandTheme,
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                      <span>Cetak / PDF Slide (A4 Landscape)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenToolbarMenu('none');
+                        exportFacilitatorDeepDivePdf({
+                          seminarTitle,
+                          organizerName,
+                          slides,
+                          questions,
+                          polls,
+                          brandTheme,
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#F28C28]" />
+                      <span>PDF Pendalaman Pemateri</span>
+                    </button>
+
+                    {isVpSesi1Curriculum && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenToolbarMenu('none');
+                          exportGarvinoesCaseStudyPdf({
+                            seminarTitle,
+                            organizerName,
+                          });
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#1F3A5F] hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                        <span>PDF Studi Kasus Garvinoes</span>
+                      </button>
+                    )}
+
+                    <div className="my-1 border-t border-slate-100" />
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setOpenToolbarMenu('none');
+                        await exportCurriculumToPowerPoint({
+                          seminarTitle,
+                          organizerName,
+                          slides,
+                          questions,
+                          brandTheme,
+                          fileName: seminarTitle,
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-bold text-[#E76F51] hover:bg-orange-50/70 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Unduh PowerPoint (.pptx)</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -3022,52 +3114,58 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
 
       {/* Quick Slide Thumbnail Strip (Locked at Bottom of Screen, Uniform Card Sizes) */}
       {!isFullscreen && (
-        <div className="sticky bottom-2 z-30 mt-3 bg-[#1F3A5F]/95 backdrop-blur-xs border border-white/15 rounded-2xl p-2 shadow-lg flex items-center gap-2">
+        <div className="sticky bottom-2 z-30 mt-2.5 bg-[#1F3A5F]/95 backdrop-blur-xs border border-white/15 rounded-2xl p-2 shadow-lg flex items-center gap-2">
           <button
             type="button"
             onClick={handleStepPrev}
             disabled={safeSlideIndex === 0 && revealedStep === 0}
-            className="h-[52px] px-3 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+            className="h-[50px] px-3 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
             title="Poin / Slide Sebelumnya (←)"
           >
             <ChevronLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Mundur</span>
           </button>
 
-          <div className="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-            {slides.map((s, idx) => {
-              const isCurrent = idx === safeSlideIndex;
-              const hasInteractive =
-                s.linkedQuestionIndex !== undefined || s.linkedPollId !== undefined;
-              return (
-                <button
-                  key={idx}
-                  onClick={() => handleJumpToSlide(idx)}
-                  className={`h-[52px] w-[135px] px-3 py-1.5 rounded-xl border text-left transition-all shrink-0 cursor-pointer flex flex-col justify-between ${
-                    isCurrent
-                      ? 'bg-[#F28C28] text-white border-[#F28C28] shadow-xs'
-                      : 'bg-white text-[#1F3A5F] border-white/20 hover:border-[#F28C28]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono tabular-nums opacity-85">
-                    <span>Slide #{s.pageNumber}</span>
-                    {hasInteractive && (
-                      <Sparkles
-                        className={`w-3 h-3 ${isCurrent ? 'text-white' : 'text-[#F28C28]'}`}
-                      />
-                    )}
-                  </div>
-                  <p className="text-xs font-bold truncate w-full">{s.title}</p>
-                </button>
-              );
-            })}
+          <div className="relative flex-1 min-w-0">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 pr-6">
+              {slides.map((s, idx) => {
+                const isCurrent = idx === safeSlideIndex;
+                const hasInteractive =
+                  s.linkedQuestionIndex !== undefined || s.linkedPollId !== undefined;
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => handleJumpToSlide(idx)}
+                    className={`h-[50px] w-[135px] px-3 py-1.5 rounded-xl border text-left transition-all shrink-0 cursor-pointer flex flex-col justify-between ${
+                      isCurrent
+                        ? 'bg-[#F28C28] text-white border-[#F28C28] shadow-xs'
+                        : 'bg-white text-[#1F3A5F] border-white/20 hover:border-[#F28C28]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono tabular-nums opacity-85">
+                      <span>Slide #{s.pageNumber}</span>
+                      {hasInteractive && (
+                        <Sparkles
+                          className={`w-3 h-3 ${isCurrent ? 'text-white' : 'text-[#F28C28]'}`}
+                        />
+                      )}
+                    </div>
+                    <p className="text-xs font-bold truncate w-full">{s.title}</p>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#1F3A5F] to-transparent"
+            />
           </div>
 
           <button
             type="button"
             onClick={handleStepNext}
             disabled={safeSlideIndex === totalSlides - 1 && revealedStep >= maxSteps}
-            className="h-[52px] px-3.5 rounded-xl bg-[#F28C28] hover:bg-[#d97719] disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-xs"
+            className="h-[50px] px-3.5 rounded-xl bg-[#F28C28] hover:bg-[#d97719] disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-xs"
             title="Munculkan Poin / Slide Berikutnya (→)"
           >
             <span className="hidden sm:inline">

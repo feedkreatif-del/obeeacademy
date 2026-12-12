@@ -2358,7 +2358,7 @@ export default function App() {
         </header>
       ) : (
         /* Strict 3-Zone Top Navigation Bar for Presenter / Developer / Moderator */
-        <header className="w-full max-w-full flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-2 sm:gap-4 px-3 sm:px-6 py-2.5 sm:py-3 bg-[#1F3A5F] text-white border-b border-white/10 sticky top-0 z-30">
+        <header className="w-full max-w-full flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-2 sm:gap-4 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-[#1F3A5F] text-white border-b border-white/10 sticky top-0 z-30">
           {/* Zone 1: Brand Wordmark */}
           <a
             href="#top"
