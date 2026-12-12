@@ -838,14 +838,14 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
             triggerHaptic(20);
             setRemoteControlTab('slides');
           }}
-          className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+          className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
             remoteControlTab === 'slides'
               ? 'bg-[#1F3A5F] text-white'
               : 'text-[#1F3A5F]/75 hover:bg-[#1F3A5F]/5'
           }`}
         >
           <Presentation className="w-4 h-4 text-[#F28C28] shrink-0" />
-          <span>Slide & Poin (1–{totalSlides})</span>
+          <span>Slide &amp; Poin (1–{totalSlides})</span>
         </button>
 
         <button
@@ -854,14 +854,15 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
             triggerHaptic(20);
             setRemoteControlTab('interactive');
           }}
-          className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+          className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
             remoteControlTab === 'interactive'
               ? 'bg-[#F28C28] text-white'
               : 'text-[#1F3A5F]/75 hover:bg-[#1F3A5F]/5'
           }`}
         >
           <BookOpen className="w-4 h-4 shrink-0" />
-          <span>Pertanyaan (1–{totalQuestions}), Poll & Q&A</span>
+          <span className="sm:hidden">Soal, Poll &amp; Q&amp;A</span>
+          <span className="hidden sm:inline">Pertanyaan (1–{totalQuestions}), Poll &amp; Q&amp;A</span>
         </button>
       </div>
 
@@ -1108,15 +1109,16 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
               {questions[safeQuestionIndex]?.questionText}
             </h3>
 
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
                 disabled={safeQuestionIndex === 0}
                 onClick={() => handleSelectDirectQuestion(Math.max(0, safeQuestionIndex - 1))}
-                className="min-h-[64px] rounded-2xl bg-[#FFF7EC] border-2 border-[#1F3A5F]/20 disabled:opacity-40 text-[#1F3A5F] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[56px] sm:min-h-[64px] rounded-2xl bg-[#FFF7EC] border-2 border-[#1F3A5F]/20 disabled:opacity-40 text-[#1F3A5F] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 px-2 cursor-pointer whitespace-nowrap"
               >
-                <ChevronLeft className="w-5 h-5" />
-                <span>Pertanyaan Sebelumnya</span>
+                <ChevronLeft className="w-5 h-5 shrink-0" />
+                <span className="sm:hidden">Sebelumnya</span>
+                <span className="hidden sm:inline">Pertanyaan Sebelumnya</span>
               </button>
 
               <button
@@ -1125,10 +1127,11 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
                 onClick={() =>
                   handleSelectDirectQuestion(Math.min(totalQuestions - 1, safeQuestionIndex + 1))
                 }
-                className="min-h-[64px] rounded-2xl bg-[#F28C28] disabled:opacity-40 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                className="min-h-[56px] sm:min-h-[64px] rounded-2xl bg-[#F28C28] disabled:opacity-40 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 px-2 shadow-md cursor-pointer whitespace-nowrap"
               >
-                <span>Pertanyaan Berikutnya</span>
-                <ChevronRight className="w-5 h-5" />
+                <span className="sm:hidden">Berikutnya</span>
+                <span className="hidden sm:inline">Pertanyaan Berikutnya</span>
+                <ChevronRight className="w-5 h-5 shrink-0" />
               </button>
             </div>
 
@@ -1309,8 +1312,8 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
         </button>
 
         {/* Saklar Bagikan Slide Materi ke HP Peserta */}
-        <div className="pt-2 border-t border-[#1F3A5F]/10 flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="pt-2 border-t border-[#1F3A5F]/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-[#1F3A5F]">
               Bagikan Slide Materi ke HP Peserta
             </p>
@@ -1340,8 +1343,8 @@ export const RemoteClickerView: React.FC<RemoteClickerViewProps> = ({
         </div>
 
         {/* Saklar Jeda Pengiriman Jawaban Peserta (Sesi Jeda/Minggu Depan) */}
-        <div className="pt-2 border-t border-[#1F3A5F]/10 flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="pt-2 border-t border-[#1F3A5F]/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-[#1F3A5F] flex items-center gap-1.5">
               <span>Status Pengiriman Jawaban</span>
               {answersLocked && (

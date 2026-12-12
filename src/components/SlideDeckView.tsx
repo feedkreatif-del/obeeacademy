@@ -2508,7 +2508,7 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                 </button>
 
                 {openToolbarMenu === 'tools' && (
-                  <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
                     {isVpSesi1Curriculum && (
                       <button
                         type="button"
@@ -2579,7 +2579,7 @@ export const SlideDeckView: React.FC<SlideDeckViewProps> = ({
                 </button>
 
                 {openToolbarMenu === 'export' && (
-                  <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
+                  <div className="absolute right-0 mt-1.5 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#1F3A5F]/15 shadow-lg py-1.5 z-40">
                     <button
                       type="button"
                       onClick={() => {
