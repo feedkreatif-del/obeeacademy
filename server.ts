@@ -43,6 +43,12 @@ async function startServer() {
   });
 
   if (!isProduction) {
+    app.get('/@vite-plugin-pwa/pwa-entry-point-loaded', (_req, res) => {
+      res.type('application/javascript');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send('export default function registerDevSW() {}\n');
+    });
+
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
