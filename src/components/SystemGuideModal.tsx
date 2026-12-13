@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Printer,
@@ -25,9 +25,31 @@ import {
   UserCheck,
   Image as ImageIcon,
   Check,
+  Megaphone,
+  Plus,
+  Edit3,
+  Trash2,
+  RotateCcw,
+  Save,
+  Calendar,
+  AlertCircle,
 } from 'lucide-react';
 import { BrandThemeConfig } from '../types';
+import { db } from '../firebase';
 import { printSystemDocumentationGuide } from '../utils/handoutExport';
+import {
+  CampaignPlaybookState,
+  DEFAULT_PLAYBOOK_CAMPAIGNS,
+  loadCampaignPlaybookLocal,
+  MARKETEAM_GOAL_MAX_CHARS,
+  MARKETEAM_STUDIO_URL,
+  MARKETEAM_SUPERVISION_CHECKLIST,
+  PlaybookAdObjective,
+  PlaybookCampaignItem,
+  PlaybookCampaignStatus,
+  saveCampaignPlaybook,
+  subscribeCampaignPlaybook,
+} from '../utils/campaignPlaybook';
 
 interface SystemGuideModalProps {
   isOpen: boolean;
@@ -44,11 +66,32 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
   organizerName,
   brandTheme,
 }) => {
-  const [activeChapter, setActiveChapter] = useState<'all' | '1' | '2' | '3' | '4' | '5' | '6'>('all');
+  const [activeChapter, setActiveChapter] = useState<'all' | '1' | '2' | '3' | '4' | '5' | '6' | '7'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPrinting, setIsPrinting] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [playbookState, setPlaybookState] = useState<CampaignPlaybookState>(() =>
+    loadCampaignPlaybookLocal()
+  );
+  const [isSavingPlaybook, setIsSavingPlaybook] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
+  const [formTitle, setFormTitle] = useState('');
+  const [formWaveTag, setFormWaveTag] = useState('');
+  const [formStatus, setFormStatus] = useState<PlaybookCampaignStatus>('ready');
+  const [formObjective, setFormObjective] = useState<PlaybookAdObjective>('Traffic');
+  const [formGoalPrompt, setFormGoalPrompt] = useState('');
+  const [formScheduleOutputs, setFormScheduleOutputs] = useState('');
+  const [formSupervisionNotes, setFormSupervisionNotes] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const unsub = subscribeCampaignPlaybook(db, (nextState) => {
+      setPlaybookState(nextState);
+    });
+    return () => unsub();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -64,6 +107,7 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
       seminarTitle,
       organizerName,
       brandTheme,
+      campaigns: playbookState.campaigns,
     });
     setTimeout(() => setIsPrinting(false), 2000);
   };
@@ -78,6 +122,124 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
   const matchesSearch = (text: string) => {
     if (!searchQuery.trim()) return true;
     return text.toLowerCase().includes(searchQuery.toLowerCase().trim());
+  };
+
+  const resetCampaignForm = () => {
+    setIsFormOpen(false);
+    setEditingCampaignId(null);
+    setFormTitle('');
+    setFormWaveTag('');
+    setFormStatus('ready');
+    setFormObjective('Traffic');
+    setFormGoalPrompt('');
+    setFormScheduleOutputs('');
+    setFormSupervisionNotes('');
+  };
+
+  const openNewCampaignForm = () => {
+    const nextNum = playbookState.campaigns.length + 1;
+    setEditingCampaignId(null);
+    setFormTitle(`Campaign #${nextNum} — `);
+    setFormWaveTag('Gelombang Lanjutan obeeAcademy');
+    setFormStatus('ready');
+    setFormObjective('Traffic');
+    setFormGoalPrompt('');
+    setFormScheduleOutputs('');
+    setFormSupervisionNotes('');
+    setIsFormOpen(true);
+  };
+
+  const openEditCampaignForm = (item: PlaybookCampaignItem) => {
+    setEditingCampaignId(item.id);
+    setFormTitle(item.title);
+    setFormWaveTag(item.waveTag);
+    setFormStatus(item.status);
+    setFormObjective(item.adObjective);
+    setFormGoalPrompt(item.goalPrompt);
+    setFormScheduleOutputs(item.scheduleAndOutputs);
+    setFormSupervisionNotes(item.supervisionNotes);
+    setIsFormOpen(true);
+  };
+
+  const handlePersistCampaigns = async (nextCampaigns: PlaybookCampaignItem[]) => {
+    setIsSavingPlaybook(true);
+    try {
+      const saved = await saveCampaignPlaybook(db, {
+        campaigns: nextCampaigns,
+        updatedAt: Math.trunc(Date.now()),
+      });
+      setPlaybookState(saved);
+    } finally {
+      setIsSavingPlaybook(false);
+    }
+  };
+
+  const handleSaveCampaignForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = formTitle.trim();
+    const cleanGoal = formGoalPrompt.trim().slice(0, MARKETEAM_GOAL_MAX_CHARS);
+    if (!cleanTitle || !cleanGoal) return;
+
+    const now = Math.trunc(Date.now());
+    let nextCampaigns: PlaybookCampaignItem[];
+
+    if (editingCampaignId) {
+      nextCampaigns = playbookState.campaigns.map((c) =>
+        c.id === editingCampaignId
+          ? {
+              ...c,
+              title: cleanTitle,
+              waveTag: formWaveTag.trim() || c.waveTag,
+              status: formStatus,
+              adObjective: formObjective,
+              goalPrompt: cleanGoal,
+              scheduleAndOutputs: formScheduleOutputs.trim(),
+              supervisionNotes: formSupervisionNotes.trim(),
+              updatedAt: now,
+            }
+          : c
+      );
+    } else {
+      const nextOrder = playbookState.campaigns.length + 1;
+      const newCampaign: PlaybookCampaignItem = {
+        id: `cmp_custom_${now.toString(36)}`,
+        orderNumber: nextOrder,
+        title: cleanTitle,
+        waveTag: formWaveTag.trim() || `Gelombang #${nextOrder}`,
+        status: formStatus,
+        adObjective: formObjective,
+        language: 'Bahasa Indonesia',
+        goalPrompt: cleanGoal,
+        scheduleAndOutputs: formScheduleOutputs.trim(),
+        supervisionNotes: formSupervisionNotes.trim(),
+        isCustom: true,
+        updatedAt: now,
+      };
+      nextCampaigns = [...playbookState.campaigns, newCampaign];
+    }
+
+    await handlePersistCampaigns(nextCampaigns);
+    resetCampaignForm();
+  };
+
+  const handleUpdateCampaignStatus = async (id: string, status: PlaybookCampaignStatus) => {
+    const now = Math.trunc(Date.now());
+    const nextCampaigns = playbookState.campaigns.map((c) =>
+      c.id === id ? { ...c, status, updatedAt: now } : c
+    );
+    await handlePersistCampaigns(nextCampaigns);
+  };
+
+  const handleDeleteCustomCampaign = async (id: string) => {
+    const nextCampaigns = playbookState.campaigns.filter((c) => c.id !== id);
+    await handlePersistCampaigns(nextCampaigns);
+  };
+
+  const handleResetBuiltInCampaign = async (id: string) => {
+    const seed = DEFAULT_PLAYBOOK_CAMPAIGNS.find((d) => d.id === id);
+    if (!seed) return;
+    const nextCampaigns = playbookState.campaigns.map((c) => (c.id === id ? { ...seed } : c));
+    await handlePersistCampaigns(nextCampaigns);
   };
 
   return (
@@ -199,6 +361,16 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
               }`}
             >
               Bab 6: Promosi IG (DM)
+            </button>
+            <button
+              onClick={() => setActiveChapter('7')}
+              className={`px-3 py-1.5 rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                activeChapter === '7'
+                  ? 'bg-[#1F3A5F] text-white font-bold shadow-xs ring-2 ring-[#F28C28]/60'
+                  : 'bg-[#FFF7EC] text-[#1F3A5F] border border-[#F28C28]/40 hover:bg-amber-50'
+              }`}
+            >
+              Bab 7: Playbook Marketeam
             </button>
           </div>
 
@@ -979,6 +1151,392 @@ export const SystemGuideModal: React.FC<SystemGuideModalProps> = ({
               </div>
             </section>
           )}
+
+          {/* BAB 7: Playbook & Prompt Campaign Marketeam (Khusus Host) */}
+          {(activeChapter === 'all' || activeChapter === '7') &&
+            matchesSearch(
+              `marketeam campaign playbook prompt goal studio ${playbookState.campaigns
+                .map((c) => `${c.title} ${c.waveTag} ${c.goalPrompt} ${c.scheduleAndOutputs} ${c.supervisionNotes}`)
+                .join(' ')}`
+            ) && (
+              <section className="bg-white rounded-2xl border-2 border-[#1F3A5F]/20 p-5 sm:p-7 shadow-xs space-y-5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#1F3A5F]/15">
+                  <div className="flex items-start sm:items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-lg bg-[#1F3A5F] text-[#F28C28] font-extrabold text-xs flex items-center justify-center shrink-0">
+                      7
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-lg sm:text-xl font-bold text-[#1F3A5F]">
+                          Playbook &amp; Prompt Campaign Marketeam
+                        </h3>
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                          Khusus Host &amp; Tim Internal
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#1F3A5F]/65 mt-0.5">
+                        Arsip hidup rencana campaign obeeAcademy: 1-klik salin Goal (&le; 1.000 karakter) ke Marketeam Studio, pantau status antrean, dan tambah campaign gelombang berikutnya.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <a
+                      href="/assets/aistudio/obeeacademy-color-palette.png"
+                      download="obeeacademy-color-palette.png"
+                      className="px-3 py-2 rounded-xl bg-white border border-[#1F3A5F]/20 hover:bg-slate-50 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 transition-colors"
+                      title="Unduh kartu referensi Color Palette obeeAcademy (PNG)"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                      <span>Color Palette (PNG)</span>
+                    </a>
+                    <a
+                      href={MARKETEAM_STUDIO_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#1F3A5F] text-xs font-bold flex items-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#F28C28]" />
+                      <span>Buka Marketeam Studio</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={openNewCampaignForm}
+                      className="px-3.5 py-2 rounded-xl bg-[#F28C28] hover:bg-[#d97719] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Tambah Campaign Baru</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* A. Aturan Supervisi & Guardrails */}
+                <div className="bg-[#FFF7EC] border border-[#F28C28]/35 rounded-xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-xs uppercase tracking-wider text-[#1F3A5F] flex items-center gap-1.5">
+                      <Megaphone className="w-4 h-4 text-[#F28C28]" />
+                      <span>A. SOP &amp; Checklist Supervisi Marketeam (Wajib Dicek Sebelum Publish)</span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#1F3A5F]/70">
+                      Brand Brain: obeeAcademy
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                    {MARKETEAM_SUPERVISION_CHECKLIST.map((rule, idx) => (
+                      <div key={idx} className="bg-white rounded-lg border border-amber-200/80 p-2.5 space-y-1">
+                        <div className="font-bold text-[#1F3A5F] text-[11px]">
+                          {idx + 1}. {rule.title}
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-snug">{rule.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Form Tambah / Edit Campaign */}
+                {isFormOpen && (
+                  <form
+                    onSubmit={handleSaveCampaignForm}
+                    className="p-4 sm:p-5 rounded-xl bg-slate-50 border-2 border-[#F28C28]/50 space-y-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                      <h4 className="font-bold text-sm text-[#1F3A5F]">
+                        {editingCampaignId ? 'Edit Rencana Campaign' : 'Tambah Campaign Baru ke Buku Panduan'}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={resetCampaignForm}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Judul Campaign *</label>
+                        <input
+                          type="text"
+                          required
+                          value={formTitle}
+                          onChange={(e) => setFormTitle(e.target.value)}
+                          placeholder="Contoh: Campaign #4 — Recaps & Testimoni Batch 1"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Label Gelombang / Tanggal Tayang</label>
+                        <input
+                          type="text"
+                          value={formWaveTag}
+                          onChange={(e) => setFormWaveTag(e.target.value)}
+                          placeholder="Contoh: Akhir Januari 2027 (Organik + Rekrutmen)"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Ad Objective di Marketeam</label>
+                        <select
+                          value={formObjective}
+                          onChange={(e) => setFormObjective(e.target.value as PlaybookAdObjective)}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        >
+                          <option value="Traffic">Traffic (Organik, Kuis, Edukasi, Brand Story)</option>
+                          <option value="Leads">Leads (Comment-to-DM, Voting Bursa Kelas, B2B)</option>
+                          <option value="Sales">Sales (Konversi Pendaftaran & In-House Closing)</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Status Pelaksanaan</label>
+                        <select
+                          value={formStatus}
+                          onChange={(e) => setFormStatus(e.target.value as PlaybookCampaignStatus)}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        >
+                          <option value="ready">Siap Dijalankan</option>
+                          <option value="active">Sedang Jalan / Produksi</option>
+                          <option value="done">Sudah Dijalankan</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <label className="font-bold text-[#1F3A5F]">
+                          Prompt Tujuan Kampanye (Campaign Goal — Tempel ke Marketeam) *
+                        </label>
+                        <span
+                          className={`font-mono font-bold text-[11px] ${
+                            formGoalPrompt.length > MARKETEAM_GOAL_MAX_CHARS
+                              ? 'text-red-600'
+                              : formGoalPrompt.length > 880
+                              ? 'text-amber-700'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {formGoalPrompt.length} / {MARKETEAM_GOAL_MAX_CHARS} karakter
+                        </span>
+                      </div>
+                      <textarea
+                        required
+                        rows={4}
+                        maxLength={MARKETEAM_GOAL_MAX_CHARS}
+                        value={formGoalPrompt}
+                        onChange={(e) => setFormGoalPrompt(e.target.value)}
+                        placeholder="Tulis prompt Goal dengan batas tegas maks 1.000 karakter..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Jadwal Tayang &amp; Output Konten</label>
+                        <textarea
+                          rows={2}
+                          value={formScheduleOutputs}
+                          onChange={(e) => setFormScheduleOutputs(e.target.value)}
+                          placeholder="Slot tanggal antrean IG, LinkedIn/TikTok, & keyword DM..."
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold text-[#1F3A5F] block">Catatan Supervisi / Syarat Jalan</label>
+                        <textarea
+                          rows={2}
+                          value={formSupervisionNotes}
+                          onChange={(e) => setFormSupervisionNotes(e.target.value)}
+                          placeholder="Hasil review, poin yang harus dijaga, atau prasyarat..."
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#1F3A5F] focus:outline-none focus:ring-1 focus:ring-[#1F3A5F]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={resetCampaignForm}
+                        className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingPlaybook}
+                        className="px-4 py-2 rounded-lg bg-[#1F3A5F] hover:bg-[#152740] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{isSavingPlaybook ? 'Menyimpan...' : 'Simpan ke Playbook'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* B. Daftar Campaign Cards */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-[#1F3A5F] flex items-center gap-1.5">
+                      <Calendar className="w-4 h-4 text-[#F28C28]" />
+                      <span>B. Daftar Antrean &amp; Prompt Campaign ({playbookState.campaigns.length} Gelombang)</span>
+                    </h4>
+                    <div className="flex items-center gap-2 text-[11px] font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                        Selesai: {playbookState.campaigns.filter((c) => c.status === 'done').length}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                        Siap Jalan: {playbookState.campaigns.filter((c) => c.status === 'ready').length}
+                      </span>
+                    </div>
+                  </div>
+
+                  {playbookState.campaigns.map((camp) => {
+                    const statusBadge =
+                      camp.status === 'done'
+                        ? { label: 'Sudah Dijalankan', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' }
+                        : camp.status === 'active'
+                        ? { label: 'Sedang Jalan', cls: 'bg-blue-100 text-blue-900 border-blue-300' }
+                        : { label: 'Siap Dijalankan', cls: 'bg-amber-100 text-amber-900 border-amber-300' };
+
+                    const isBuiltIn = DEFAULT_PLAYBOOK_CAMPAIGNS.some((d) => d.id === camp.id);
+
+                    return (
+                      <div
+                        key={camp.id}
+                        className={`rounded-xl border p-4 sm:p-5 space-y-3 transition-colors ${
+                          camp.status === 'ready'
+                            ? 'bg-amber-50/40 border-[#F28C28]/50'
+                            : 'bg-slate-50/70 border-slate-200'
+                        }`}
+                      >
+                        {/* Card Header */}
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-2.5">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${statusBadge.cls}`}>
+                                {statusBadge.label}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#1F3A5F] text-white">
+                                Ad Objective: {camp.adObjective}
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                                {camp.language}
+                              </span>
+                            </div>
+                            <h5 className="font-bold text-sm sm:text-base text-[#1F3A5F]">{camp.title}</h5>
+                            <p className="text-xs text-[#1F3A5F]/70 font-medium">{camp.waveTag}</p>
+                          </div>
+
+                          {/* Quick Status Switch & Actions */}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <select
+                              aria-label={`Ubah status ${camp.title}`}
+                              value={camp.status}
+                              disabled={isSavingPlaybook}
+                              onChange={(e) =>
+                                handleUpdateCampaignStatus(camp.id, e.target.value as PlaybookCampaignStatus)
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-[#1F3A5F] cursor-pointer"
+                            >
+                              <option value="ready">Status: Siap Dijalankan</option>
+                              <option value="active">Status: Sedang Jalan</option>
+                              <option value="done">Status: Sudah Dijalankan</option>
+                            </select>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditCampaignForm(camp)}
+                              className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[#1F3A5F] cursor-pointer"
+                              title="Edit campaign ini"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+
+                            {camp.isCustom ? (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCustomCampaign(camp.id)}
+                                className="p-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-600 cursor-pointer"
+                                title="Hapus campaign tambahan ini"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            ) : (
+                              isBuiltIn && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetBuiltInCampaign(camp.id)}
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 cursor-pointer"
+                                  title="Kembalikan ke isi bawaan"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Goal Prompt Box + 1-Click Copy */}
+                        <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F3A5F]">
+                              Prompt Tujuan Kampanye (Campaign Goal)
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+                                  camp.goalPrompt.length <= MARKETEAM_GOAL_MAX_CHARS
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : 'bg-red-50 text-red-700 border border-red-200'
+                                }`}
+                              >
+                                {camp.goalPrompt.length} / {MARKETEAM_GOAL_MAX_CHARS} kar
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopySnippet(`goal_${camp.id}`, camp.goalPrompt)}
+                                className="px-2.5 py-1 rounded-lg bg-[#1F3A5F] hover:bg-[#152740] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                {copiedKey === `goal_${camp.id}` ? (
+                                  <Check className="w-3 h-3 text-emerald-300" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                                <span>{copiedKey === `goal_${camp.id}` ? 'Goal Tersalin!' : 'Salin Prompt Goal'}</span>
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[11px] sm:text-xs font-mono text-slate-700 whitespace-pre-line leading-relaxed">
+                            {camp.goalPrompt}
+                          </p>
+                        </div>
+
+                        {/* Schedule & Supervision */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                          {camp.scheduleAndOutputs && (
+                            <div className="bg-white rounded-lg border border-slate-200 p-2.5 space-y-1">
+                              <div className="font-bold text-[#1F3A5F] text-[11px]">Jadwal &amp; Output Konten</div>
+                              <p className="text-[11px] text-slate-600 leading-relaxed">{camp.scheduleAndOutputs}</p>
+                            </div>
+                          )}
+                          {camp.supervisionNotes && (
+                            <div className="bg-amber-50/70 rounded-lg border border-amber-200 p-2.5 space-y-1">
+                              <div className="font-bold text-amber-950 text-[11px] flex items-center gap-1">
+                                <AlertCircle className="w-3.5 h-3.5 text-[#F28C28]" />
+                                <span>Catatan Supervisi &amp; Prasyarat</span>
+                              </div>
+                              <p className="text-[11px] text-amber-950/90 leading-relaxed">{camp.supervisionNotes}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
         </div>
 

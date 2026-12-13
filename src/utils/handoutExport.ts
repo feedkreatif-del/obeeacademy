@@ -10,6 +10,11 @@ import {
 } from '../data/seminarData';
 import { AnswerDoc, BrandThemeConfig } from '../types';
 import { DEFAULT_BRAND_THEME } from '../brandTheme';
+import {
+  loadCampaignPlaybookLocal,
+  MARKETEAM_SUPERVISION_CHECKLIST,
+  PlaybookCampaignItem,
+} from './campaignPlaybook';
 
 function escapeHtml(str: string): string {
   return String(str || '')
@@ -997,10 +1002,50 @@ export function printSystemDocumentationGuide(params?: {
   seminarTitle?: string;
   organizerName?: string;
   brandTheme?: BrandThemeConfig;
+  campaigns?: PlaybookCampaignItem[];
 }) {
   const title = params?.seminarTitle || 'obeeAcademy — Platform Kelas & Workshop Interaktif';
   const organizer = params?.organizerName || 'obeeAcademy | Obeecreatives';
   const theme = params?.brandTheme || DEFAULT_BRAND_THEME;
+  const playbookCampaigns =
+    params?.campaigns && params.campaigns.length > 0
+      ? params.campaigns
+      : loadCampaignPlaybookLocal().campaigns;
+
+  const statusLabel = (s: PlaybookCampaignItem['status']) =>
+    s === 'done' ? 'Sudah Dijalankan' : s === 'active' ? 'Sedang Jalan' : 'Siap Dijalankan';
+
+  const bab7GuardrailsHtml = MARKETEAM_SUPERVISION_CHECKLIST.map(
+    (g, idx) => `
+      <li><strong>${idx + 1}. ${escapeHtml(g.title)}:</strong> ${escapeHtml(g.detail)}</li>`
+  ).join('');
+
+  const bab7CampaignsHtml = playbookCampaigns
+    .map(
+      (c) => `
+      <div class="step-card avoid-break" style="margin-bottom: 10px;">
+        <div class="step-header">
+          <span class="step-num">${escapeHtml(c.adObjective)}</span>
+          ${escapeHtml(c.title)}
+          <span style="float: right; font-size: 7.5pt; background: #FFF7EC; color: #9A3412; border: 1px solid #FDBA74; padding: 1px 6px; border-radius: 4px;">
+            ${escapeHtml(statusLabel(c.status))}
+          </span>
+        </div>
+        <p style="margin: 0 0 6px 0; font-size: 8pt; color: #475569;"><strong>Gelombang:</strong> ${escapeHtml(c.waveTag)}</p>
+        <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 7px 9px; margin-bottom: 6px; font-family: monospace; font-size: 7.8pt; white-space: pre-wrap;"><strong>Goal (${c.goalPrompt.length}/1000 kar):</strong>\n${escapeHtml(c.goalPrompt)}</div>
+        ${
+          c.scheduleAndOutputs
+            ? `<p style="margin: 0 0 4px 0; font-size: 8pt;"><strong>Jadwal &amp; Output:</strong> ${escapeHtml(c.scheduleAndOutputs)}</p>`
+            : ''
+        }
+        ${
+          c.supervisionNotes
+            ? `<p style="margin: 0; font-size: 8pt; color: #92400E;"><strong>Catatan Supervisi:</strong> ${escapeHtml(c.supervisionNotes)}</p>`
+            : ''
+        }
+      </div>`
+    )
+    .join('');
 
   const html = `<!DOCTYPE html>
 <html lang="id">
@@ -1302,8 +1347,13 @@ export function printSystemDocumentationGuide(params?: {
         </tr>
         <tr>
           <td><strong>BAB 6</strong></td>
-          <td><strong>Panduan Promosi Instagram (Comment-to-DM & Follow Gate):</strong> Corong akses terbatas obeeAcademy, setup ManyChat, loop cek follower, dan naskah siap salin.</td>
+          <td><strong>Panduan Promosi Instagram (Comment-to-DM &amp; Follow Gate):</strong> Corong akses terbatas obeeAcademy, setup ManyChat, loop cek follower, dan naskah siap salin.</td>
           <td>Pemasaran</td>
+        </tr>
+        <tr>
+          <td><strong>BAB 7</strong></td>
+          <td><strong>Playbook &amp; Prompt Campaign Marketeam (Khusus Host):</strong> Arsip prompt Goal (&le; 1.000 karakter), jadwal antrean konten, checklist supervisi, dan status gelombang.</td>
+          <td>Playbook Host</td>
         </tr>
       </tbody>
     </table>
@@ -1779,6 +1829,25 @@ export function printSystemDocumentationGuide(params?: {
       <li><strong>DM Follow Gate (Cabang NO, Tombol: Udah follow):</strong> <em>"Akses terbatas ini khusus followers @akun_kamu. Follow dulu, terus klik Udah follow di bawah ya."</em></li>
       <li><strong>DM Final (Cabang YES + Gambar + Link ?view=unlock):</strong> <em>"Makasih udah follow! Ini Cheat Sheet-nya ya. Untuk ikut voting jadwal &amp; amankan kuota kelas perdana obeeAcademy, langsung buka portalnya di bawah."</em></li>
     </ul>
+  </div>
+
+  <!-- BAB 7 -->
+  <div class="page-break">
+    <h1 class="chapter-title">BAB 7 — PLAYBOOK &amp; PROMPT CAMPAIGN MARKETEAM (KHUSUS HOST)</h1>
+
+    <div class="callout">
+      <div class="callout-title">ARSIP INTERNAL TIM HOST OBEEACADEMY</div>
+      <p style="margin: 0; font-size: 8.5pt;">
+        Bab ini hanya tersedia pada Buku Panduan Host (tidak tampil di layar peserta) sebagai pegangan cepat saat menjalankan campaign baru di Marketeam Studio.
+      </p>
+    </div>
+
+    <h2 class="sub-title">7.1 SOP &amp; Checklist Supervisi Marketeam</h2>
+    <ul>${bab7GuardrailsHtml}
+    </ul>
+
+    <h2 class="sub-title">7.2 Daftar Gelombang &amp; Prompt Campaign (${playbookCampaigns.length} Gelombang)</h2>
+    ${bab7CampaignsHtml}
 
     <!-- Sign-off & Document Control -->
     <div class="avoid-break" style="margin-top: 24px; padding-top: 12px; border-top: 1.5px solid #1F3A5F;">
